@@ -34,7 +34,7 @@ export async function handle(req: Request, deps: ProxyDeps): Promise<Response> {
   if (!body || !Array.isArray(body.messages)) return json(400, { error: 'messages must be an array' });
 
   // The client can write X-Forwarded-For itself; Cloudflare, in front of Supabase, sets cf-connecting-ip.
-  // shortcut: confirm cf-connecting-ip reaches the function after deploy; if not, per-visitor limits are spoofable (the global cap still holds).
+  // Checked live 2026-12-20: a forged cf-connecting-ip is blocked by Cloudflare (error 1000), forged x-real-ip / XFF are ignored.
   const ip = req.headers.get('cf-connecting-ip') ?? req.headers.get('x-real-ip') ?? (req.headers.get('x-forwarded-for') ?? 'unknown').split(',')[0].trim();
   const key = await visitorKey(ip, env.IP_SALT_SECRET, deps.today());
   const quota = await deps.takeQuota(key, 'llm', Number(env.VISITOR_DAILY_LIMIT), Number(env.GLOBAL_DAILY_LIMIT));
