@@ -1,6 +1,6 @@
 import { CONFIG } from '../config';
 import type { DataSource, QueryResult } from '../data/types';
-import type { PythonRunner } from '../python/pythonRunner';
+import type { PythonResult, PythonRunner } from '../python/pythonRunner';
 import type { ToolCall, ToolDef } from '../llm/types';
 import { prepareSpec } from '../chart/prepareSpec';
 import { cutBytes, parseCsv, toCsv, toModelTable } from './truncate';
@@ -55,12 +55,23 @@ export function createToolbox(deps: { source: DataSource; python: PythonRunner }
     },
     async run_python({ code }) {
       const c = String(code);
-      dfCsv ??= deps.source.fullTableCsv();
-      const r = await deps.python.run(c, { dfCsv: await dfCsv, lastResultCsv: lastResult ? toCsv(lastResult) : null });
-      if (r.resultCsv) lastResult = parseCsv(r.resultCsv);
+      let r: PythonResult;
+      try {
+        dfCsv ??= deps.source.fullTableCsv();
+        r = await deps.python.run(c, { dfCsv: await dfCsv, lastResultCsv: lastResult ? toCsv(lastResult) : null });
+      } catch (e) {
+        dfCsv = null; // try loading the table again next time
+        const error = (e as Error).message;
+        return { forModel: `Python error:\n${error}`, step: { kind: 'python', code: c, error } };
+      }
+      if (r.resultCsv) {
+        const all = parseCsv(r.resultCsv);
+        const max = CONFIG.maxResultRows;
+        lastResult = all.rowCount > max ? { ...all, rows: all.rows.slice(0, max), rowCount: max, truncated: true } : all;
+      }
       const output = [r.stdout.trimEnd(), r.value !== null ? `Value: ${r.value}` : ''].filter(Boolean).join('\n');
       const forModel = r.ok
-        ? cutBytes(output || '(no output)', CONFIG.pythonOutputMaxBytes) + (r.resultCsv ? `\nresult set: ${lastResult!.rowCount} rows` : '')
+        ? cutBytes(output || '(no output)', CONFIG.pythonOutputMaxBytes) + (r.resultCsv ? `\nresult set: ${lastResult!.truncated ? 'more than ' : ''}${lastResult!.rowCount} rows` : '')
         : cutBytes(`Python error:\n${r.error}\n${output}`, CONFIG.pythonOutputMaxBytes);
       return { forModel, step: { kind: 'python', code: c, output, error: r.ok ? undefined : r.error ?? 'Python error' } };
     },

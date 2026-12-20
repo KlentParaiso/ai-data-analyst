@@ -66,3 +66,14 @@ test('downloading an extra package does not count against the time limit', async
   expect(r.error).toBeNull();
   expect(r.stdout).toContain('ok');
 }, 120_000);
+
+test('huge printed output is cut in the worker', async () => {
+  const r = await runner.run('for i in range(200000): print("row", i)', df);
+  expect(r.stdout.length).toBeLessThan(21_000);
+  expect(r.stdout).toContain('[output cut]');
+});
+
+test('a huge result comes back cut to one row over the row limit', async () => {
+  const r = await runner.run('result = pd.DataFrame({"n": range(150000)})', df);
+  expect(r.resultCsv!.trimEnd().split('\n').length).toBe(1 + 100_001);
+});

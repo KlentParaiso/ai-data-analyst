@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { loadPyodide, version, type PyodideInterface } from 'pyodide';
 import type { PythonResult } from './pythonRunner';
+import { CONFIG } from '../config';
 
 // Python may only download its own packages. The page policy allows Google's API (for visitors' own
 // keys), so without this a prompt-injected script could upload data there with an attacker's key.
@@ -43,8 +44,14 @@ function writeOrRemove(py: PyodideInterface, path: string, text: string | null) 
 async function run(msg: RunMessage): Promise<PythonResult> {
   const py = await getPy();
   let stdout = '';
-  py.setStdout({ batched: (s) => (stdout += s + '\n') });
-  py.setStderr({ batched: (s) => (stdout += s + '\n') });
+  // Stop collecting at the cap, so a print in a loop can't freeze the page.
+  const print = (s: string) => {
+    if (stdout.length >= CONFIG.pythonPrintMaxChars) return;
+    stdout += s + '\n';
+    if (stdout.length >= CONFIG.pythonPrintMaxChars) stdout = stdout.slice(0, CONFIG.pythonPrintMaxChars) + '\n…[output cut]\n';
+  };
+  py.setStdout({ batched: print });
+  py.setStderr({ batched: print });
   try {
     // shortcut: df is re-read from CSV on every run; cache it if large files make runs slow.
     writeOrRemove(py, '/tmp/df.csv', msg.dfCsv);
@@ -57,8 +64,10 @@ async function run(msg: RunMessage): Promise<PythonResult> {
       value = String(str(v));
       if (typeof v === 'object' && 'destroy' in v) (v as { destroy(): void }).destroy();
     }
+    // One row over the limit, so the page can tell the result was cut.
+    const n = CONFIG.maxResultRows + 1;
     const resultCsv = py.runPython(
-      "result.to_csv(index=False) if isinstance(result, pd.DataFrame) else (result.to_frame().to_csv(index=False) if isinstance(result, pd.Series) else None)",
+      `result.head(${n}).to_csv(index=False) if isinstance(result, pd.DataFrame) else (result.head(${n}).to_frame().to_csv(index=False) if isinstance(result, pd.Series) else None)`,
     ) as string | undefined;
     return { ok: true, stdout, value, error: null, resultCsv: resultCsv ?? null };
   } catch (e) {

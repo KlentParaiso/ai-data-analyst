@@ -104,3 +104,22 @@ test('make_chart accepts a spec sent as a JSON string', async () => {
   const out = await f.toolbox.execute(call('make_chart', { title: 't', spec: '{"mark":"bar"}' }));
   expect(out.step.kind === 'chart' && out.step.spec).toMatchObject({ mark: 'bar' });
 });
+
+test('a failed table load is a Python error for that step, and is tried again next time', async () => {
+  const f = fakes();
+  (f.source.fullTableCsv as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('out of memory'));
+  const first = await f.toolbox.execute(call('run_python', { code: 'print(1)' }));
+  expect(first.forModel).toContain('out of memory');
+  expect(first.step.kind === 'python' && first.step.error).toContain('out of memory');
+  await f.toolbox.execute(call('run_python', { code: 'print(1)' }));
+  expect(f.python.run).toHaveBeenCalledTimes(1);
+});
+
+test('a Python result over the row limit is cut, like SQL', async () => {
+  const csv = 'n\n' + Array.from({ length: 100_001 }, (_, i) => i).join('\n') + '\n';
+  const f = fakes(undefined, { resultCsv: csv });
+  const out = await f.toolbox.execute(call('run_python', { code: 'result = big' }));
+  expect(out.forModel).toContain('result set: more than 100000 rows');
+  const chart = await f.toolbox.execute(call('make_chart', { title: 't', spec: { mark: 'bar', encoding: { x: { field: 'n', type: 'quantitative' } } } }));
+  expect(chart.forModel).toContain('from 100000 rows');
+});

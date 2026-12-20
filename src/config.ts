@@ -8,5 +8,6 @@ export const CONFIG = {
   rowsToModel: 50,
   rowsInPreview: 20,
   pythonOutputMaxBytes: 4096,
+  pythonPrintMaxChars: 20_000,
   chartMaxPoints: 5000,
 } as const;
