@@ -10,7 +10,8 @@
     "samples": "tsx scripts/generate-samples.ts",
     "test:unit": "vitest run --project unit",
     "test:browser": "vitest run --project browser",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:functions": "deno test supabase/functions"
   },
   "dependencies": {
     "@duckdb/duckdb-wasm": "^1.33.1-dev57.0",
