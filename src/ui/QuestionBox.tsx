@@ -8,24 +8,28 @@ export function QuestionBox(props: { disabled: boolean; suggestions: string[]; o
     setQ('');
   };
   return (
-    <section aria-label="Question" className="space-y-2">
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); submit(q); }}>
+    <section aria-label="Question" className="space-y-3">
+      <form className="flex rounded-lg border border-rule bg-surface p-1.5 shadow-sm focus-within:border-accent"
+        onSubmit={(e) => { e.preventDefault(); submit(q); }}>
         <input
           aria-label="Your question"
-          placeholder='e.g. "Which region grew fastest last year?"'
-          className="flex-1 rounded border border-stone-300 px-3 py-2"
+          placeholder="Ask a question about this data"
+          className="min-w-0 flex-1 bg-transparent px-3 py-2 text-[15px] outline-none placeholder:text-faint"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           disabled={props.disabled}
         />
         <button type="submit" disabled={props.disabled || !q.trim()}
-          className="rounded bg-stone-900 px-4 py-2 font-medium text-white disabled:opacity-40">Ask</button>
+          className="rounded-md bg-accent px-5 py-2 text-sm font-medium text-white transition-opacity disabled:opacity-35">Ask</button>
       </form>
       {props.suggestions.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[11px] uppercase tracking-wider text-faint">Try</span>
           {props.suggestions.map((s) => (
             <button key={s} type="button" disabled={props.disabled} onClick={() => submit(s)}
-              className="rounded-full border border-stone-300 bg-white px-3 py-1 text-sm hover:bg-stone-100 disabled:opacity-40">{s}</button>
+              className="rounded-md border border-rule bg-surface px-3 py-1.5 text-[13px] text-ink transition-colors hover:border-accent hover:text-accent disabled:opacity-40">
+              {s}
+            </button>
           ))}
         </div>
       )}

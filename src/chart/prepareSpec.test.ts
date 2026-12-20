@@ -33,3 +33,8 @@ test('does not mutate the input spec', () => {
   prepareSpec(input, rows(1));
   expect(input.data).toEqual({ url: 'u' });
 });
+
+test('defaults to a readable height but keeps one the model set', () => {
+  expect((prepareSpec({ mark: 'bar' }, []).spec as { height: number }).height).toBe(260);
+  expect((prepareSpec({ mark: 'bar', height: 400 }, []).spec as { height: number }).height).toBe(400);
+});

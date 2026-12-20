@@ -8,3 +8,4 @@ playwright-report/
 __screenshots__/
 .vitest/
 .claude/
+tsconfig.tsbuildinfo

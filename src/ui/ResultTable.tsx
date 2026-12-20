@@ -1,25 +1,44 @@
 import type { QueryResult } from '../data/types';
 
-const show = (v: unknown) => (v === null || v === undefined ? '' : typeof v === 'number' && !Number.isInteger(v) ? String(Number(v.toFixed(4))) : String(v));
+// Groups digits only from 100,000 up, so years and small ids stay as they are.
+const show = (v: unknown) => {
+  if (v === null || v === undefined) return '';
+  if (typeof v !== 'number') return String(v);
+  const r = Number(v.toFixed(4));
+  return Math.abs(r) >= 100_000 ? r.toLocaleString('en-US', { maximumFractionDigits: 4 }) : String(r);
+};
 
 export function ResultTable({ result, maxRows }: { result: QueryResult; maxRows: number }) {
   const rows = result.rows.slice(0, maxRows);
+  const numeric = new Set(result.columns.filter((c) => typeof rows.find((r) => r[c] !== null)?.[c] === 'number'));
   return (
-    <div className="overflow-x-auto">
-      <table className="min-w-full text-left text-xs">
-        <thead>
-          <tr>{result.columns.map((c) => <th key={c} scope="col" className="border-b border-stone-300 px-2 py-1 font-semibold">{c}</th>)}</tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i} className="odd:bg-stone-100">
-              {result.columns.map((c) => <td key={c} className="px-2 py-1 tabular-nums">{show(r[c])}</td>)}
+    <div>
+      <div className="overflow-x-auto rounded-md border border-rule">
+        <table className="min-w-full text-left text-[13px]">
+          <thead className="bg-wash">
+            <tr>
+              {result.columns.map((c) => (
+                <th key={c} scope="col"
+                  className={`whitespace-nowrap px-3 py-2 font-mono text-[11px] font-medium uppercase tracking-wide text-muted ${numeric.has(c) ? 'text-right' : ''}`}>
+                  {c}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="mt-1 text-xs text-stone-600">
-        {result.rowCount.toLocaleString('en-US')} rows{result.rowCount > rows.length ? `, showing the first ${rows.length}` : ''}
+          </thead>
+          <tbody className="divide-y divide-rule">
+            {rows.map((r, i) => (
+              <tr key={i}>
+                {result.columns.map((c) => (
+                  <td key={c} className={`whitespace-nowrap px-3 py-1.5 ${numeric.has(c) ? 'text-right tabular-nums' : ''}`}>{show(r[c])}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-1.5 font-mono text-[11px] text-faint">
+        {result.rowCount.toLocaleString('en-US')} {result.rowCount === 1 ? 'row' : 'rows'}
+        {result.rowCount > rows.length ? ` · showing first ${rows.length}` : ''}
       </p>
     </div>
   );

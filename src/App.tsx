@@ -12,41 +12,69 @@ export default function App() {
   const a = useAnalyst();
   const [keyOpen, setKeyOpen] = useState(false);
   return (
-    <div className="mx-auto max-w-4xl space-y-5 p-4 sm:p-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">AI Data Analyst</h1>
-          <p className="text-sm text-stone-600">
-            Ask questions about a CSV in plain English. An AI agent writes SQL and Python, draws charts and shows every step. Everything runs in your browser.
+    <div className="min-h-screen">
+      <header className="border-b border-rule bg-surface">
+        <div className="mx-auto flex max-w-[880px] items-center justify-between gap-4 px-5 py-3">
+          <p className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <span aria-hidden className="inline-flex gap-[3px]">
+              <span className="h-3 w-[3px] rounded-sm bg-sql" /><span className="h-3 w-[3px] rounded-sm bg-py" /><span className="h-3 w-[3px] rounded-sm bg-chart" />
+            </span>
+            AI Data Analyst
           </p>
+          <button type="button" onClick={() => setKeyOpen(true)}
+            className="rounded-md border border-rule px-3 py-1.5 text-[13px] text-muted transition-colors hover:border-accent hover:text-accent">
+            Use my own key
+          </button>
         </div>
-        <button type="button" onClick={() => setKeyOpen(true)} className="rounded border border-stone-300 bg-white px-3 py-1.5 text-sm">
-          Use my own key
-        </button>
       </header>
 
-      <DatasetPicker samples={a.samples} label={a.source?.label ?? null} preview={a.preview} loading={a.loading}
-        error={a.loadError} onFile={a.loadFile} onSample={a.loadSample} />
+      <main className="mx-auto max-w-[880px] space-y-8 px-5 pb-10 pt-10">
+        <div className="max-w-2xl">
+          <h1 className="text-[32px] font-semibold leading-tight tracking-tight">Ask your data a question.</h1>
+          <p className="mt-2 text-[15px] leading-relaxed text-muted">
+            An AI agent plans the analysis, writes SQL and Python, draws the chart and checks the numbers. Every step is shown, and it all runs in your browser.
+          </p>
+        </div>
 
-      {a.source && <QuestionBox disabled={a.busy} suggestions={a.suggestions} onAsk={a.ask} />}
+        <DatasetPicker samples={a.samples} label={a.source?.label ?? null} preview={a.preview} loading={a.loading}
+          error={a.loadError} onFile={a.loadFile} onSample={a.loadSample} />
 
-      {a.turns.map((t, i) => (
-        <section key={i} aria-label={`Question ${i + 1}`} className="space-y-3">
-          <p className="font-medium">Q: {t.question}</p>
-          {t.steps.map((s, j) => (s.kind === 'answer' ? null : <StepCard key={j} step={s} />))}
-          {!t.done && <p className="text-sm text-stone-600" aria-live="polite">Working…</p>}
-          {t.answer && <AnswerView text={t.answer} />}
-          {t.done && !t.answer && i === a.turns.length - 1 && !a.limit && !a.error && (
-            <p className="text-sm text-stone-600">The agent stopped without an answer. Try rephrasing the question.</p>
-          )}
-        </section>
-      ))}
+        {a.source && <QuestionBox disabled={a.busy} suggestions={a.suggestions} onAsk={a.ask} />}
 
-      {a.limit && <LimitBanner reason={a.limit} onUseKey={() => setKeyOpen(true)} />}
-      {a.error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">Something went wrong: {a.error}</p>}
+        {a.turns.map((t, i) => {
+          let n = 0;
+          return (
+            <section key={i} aria-label={`Question ${i + 1}`} className="space-y-4">
+              <h2 className="text-lg font-medium leading-snug">{t.question}</h2>
+              {(t.steps.some((s) => s.kind !== 'answer') || !t.done) && (
+                <ol className="ml-[5px] space-y-3 border-l border-rule pl-6">
+                  {t.steps.map((s, j) => (s.kind === 'answer' ? null : <StepCard key={j} step={s} n={++n} />))}
+                  {!t.done && (
+                    <li className="relative" aria-live="polite">
+                      <span aria-hidden className="absolute -left-[29px] top-1.5 h-2.5 w-2.5 rounded-full bg-paper ring-2 ring-faint" />
+                      <p className="text-sm text-muted">Working on step {n + 1}…</p>
+                    </li>
+                  )}
+                </ol>
+              )}
+              {t.answer && <AnswerView text={t.answer} />}
+              {t.done && !t.answer && i === a.turns.length - 1 && !a.limit && !a.error && (
+                <p className="text-sm text-muted">The agent stopped without an answer. Try asking in a different way.</p>
+              )}
+            </section>
+          );
+        })}
 
+        {a.limit && <LimitBanner reason={a.limit} onUseKey={() => setKeyOpen(true)} />}
+        {a.error && (
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-danger">
+            The request failed: {a.error}
+          </p>
+        )}
+
+        <Footer freeCallsLeft={a.freeCallsLeft} />
+      </main>
       <KeySettings open={keyOpen} onClose={() => setKeyOpen(false)} />
-      <Footer freeCallsLeft={a.freeCallsLeft} />
     </div>
   );
 }

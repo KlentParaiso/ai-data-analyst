@@ -21,6 +21,7 @@ export function prepareSpec(spec: unknown, data: Row[]): { spec: object; truncat
       ...clean,
       $schema: SCHEMA,
       width: clean.width ?? 'container',
+      height: clean.height ?? 260,
       data: { values: truncated ? data.slice(0, CONFIG.chartMaxPoints) : data },
     },
     truncated,

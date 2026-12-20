@@ -20,7 +20,7 @@ async function fakeModel(page: Page, replies: ({ status: number; body: object } 
 
 async function pickSales(page: Page) {
   await page.goto('./');
-  await page.getByLabel('Try a sample dataset').selectOption('sales');
+  await page.getByRole('button', { name: /Store sales 2023–2025/ }).click();
   await expect(page.getByText(/sales\.csv · [\d,]+ rows · 8 columns/)).toBeVisible({ timeout: 60_000 });
 }
 
