@@ -42,7 +42,7 @@ export default function App() {
           </p>
         </div>
 
-        <DatasetPicker samples={a.samples} label={a.source?.label ?? null} preview={a.preview} loading={a.loading}
+        <DatasetPicker samples={a.samples} label={a.source?.label ?? null} preview={a.preview} loading={a.loading} busy={a.busy}
           error={a.loadError} onFile={a.loadFile} onSample={a.loadSample} />
 
         {a.source && <QuestionBox disabled={a.busy} suggestions={a.suggestions} onAsk={a.ask} />}

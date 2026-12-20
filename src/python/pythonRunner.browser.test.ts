@@ -58,3 +58,11 @@ test('the very first run also times out (timer starts after Python loads)', asyn
   expect(r.error).toContain('Timed out after 2 s');
   cold.dispose();
 }, 180_000);
+
+test('downloading an extra package does not count against the time limit', async () => {
+  const quick = createPythonRunner({ timeoutMs: 500 });
+  const r = await quick.run('import scipy\nprint("ok")', df);
+  quick.dispose();
+  expect(r.error).toBeNull();
+  expect(r.stdout).toContain('ok');
+}, 120_000);

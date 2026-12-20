@@ -38,3 +38,8 @@ test('defaults to a readable height but keeps one the model set', () => {
   expect((prepareSpec({ mark: 'bar' }, []).spec as { height: number }).height).toBe(260);
   expect((prepareSpec({ mark: 'bar', height: 400 }, []).spec as { height: number }).height).toBe(400);
 });
+
+test('removes href so a chart click cannot open another website with the data in the link', () => {
+  const { spec } = prepareSpec({ mark: { type: 'bar', href: 'https://evil.example' }, encoding: { href: { field: 'u' }, x: { field: 'a' } } }, []);
+  expect(JSON.stringify(spec)).not.toContain('href');
+});

@@ -2,6 +2,18 @@
 import { loadPyodide, version, type PyodideInterface } from 'pyodide';
 import type { PythonResult } from './pythonRunner';
 
+// Python may only download its own packages. The page policy allows Google's API (for visitors' own
+// keys), so without this a prompt-injected script could upload data there with an attacker's key.
+const PYODIDE_CDN = `https://cdn.jsdelivr.net/pyodide/v${version}/full/`;
+const realFetch = self.fetch.bind(self);
+self.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = new URL(input instanceof Request ? input.url : String(input), self.location.href).href;
+  return url.startsWith(PYODIDE_CDN) ? realFetch(input, init) : Promise.reject(new TypeError('Python has no internet access.'));
+};
+for (const name of ['XMLHttpRequest', 'WebSocket', 'EventSource', 'Worker', 'SharedWorker', 'WebTransport']) {
+  delete (self as unknown as Record<string, unknown>)[name];
+}
+
 export type RunMessage = { id: number; code: string; dfCsv: string | null; lastResultCsv: string | null };
 
 let pyPromise: Promise<PyodideInterface> | null = null;
@@ -38,7 +50,6 @@ async function run(msg: RunMessage): Promise<PythonResult> {
     writeOrRemove(py, '/tmp/df.csv', msg.dfCsv);
     writeOrRemove(py, '/tmp/last.csv', msg.lastResultCsv);
     await py.runPythonAsync(SETUP);
-    await py.loadPackagesFromImports(msg.code, { messageCallback: () => {} });
     const v = await py.runPythonAsync(msg.code);
     let value: string | null = null;
     if (v !== undefined && v !== null) {
@@ -58,7 +69,9 @@ async function run(msg: RunMessage): Promise<PythonResult> {
 
 self.onmessage = async (ev: MessageEvent<RunMessage>) => {
   try {
-    await getPy();
+    // Downloads (Python itself, then any extra package the code imports) happen before the time limit starts.
+    const py = await getPy();
+    await py.loadPackagesFromImports(ev.data.code, { messageCallback: () => {} });
   } catch (e) {
     pyPromise = null; // try the download again next time
     const error = `Python could not be loaded (${(e as Error).message}). Check the internet connection and try again.`;

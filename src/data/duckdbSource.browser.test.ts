@@ -84,3 +84,36 @@ test('a row with too many or too few fields does not garble the file', async () 
     { id: 3, n: 'Bob', city: null }, { id: 4, n: 'Cy', city: 'Paris' },
   ]);
 });
+
+test('two result columns with the same name both keep their values', async () => {
+  const src = await loadCsv({ name: 'sales.csv', text: salesCsv });
+  const r = await src.query('SELECT 1 AS x, 2 AS x');
+  expect(r.columns).toEqual(['x', 'x_2']);
+  expect(r.rows[0]).toEqual({ x: 1, x_2: 2 });
+});
+
+test('the AI cannot change or delete the uploaded data', async () => {
+  const src = await loadCsv({ name: 'sales.csv', text: salesCsv });
+  const before = (await src.query('SELECT count(*) AS n FROM data')).rows[0].n;
+  await expect(src.query('DELETE FROM data WHERE region = \'West\'')).rejects.toThrow();
+  await expect(src.query('UPDATE data SET revenue = 0')).rejects.toThrow();
+  expect((await src.query('SELECT count(*) AS n FROM data')).rows[0].n).toBe(before);
+});
+
+test('old Mac CSVs with CR-only line endings load', async () => {
+  const src = await loadCsv({ name: 'mac.csv', text: 'a,b\r1,2\r3,4\r' });
+  expect((await src.query('SELECT sum(a) AS s FROM data')).rows[0].s).toBe(4);
+});
+
+test('a runaway query that streams with no rows is also stopped', async () => {
+  const src = await loadCsv({ name: 'sales.csv', text: salesCsv });
+  const saved = CONFIG.sqlTimeoutMs;
+  (CONFIG as { sqlTimeoutMs: number }).sqlTimeoutMs = 2000;
+  try {
+    await expect(src.query('SELECT a.order_id FROM data a, data b, data c WHERE a.revenue * 1.37 = b.revenue + c.revenue + 0.000001'))
+      .rejects.toThrow(/took longer than 2 s/);
+  } finally {
+    (CONFIG as { sqlTimeoutMs: number }).sqlTimeoutMs = saved;
+  }
+  expect((await src.query('SELECT count(*) AS n FROM data')).rows[0].n).toBeGreaterThan(0);
+}, 60_000);

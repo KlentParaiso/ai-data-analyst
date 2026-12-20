@@ -3,12 +3,12 @@ import type { Row } from '../data/types';
 
 const SCHEMA = 'https://vega.github.io/schema/vega-lite/v6.json';
 
-/** Removes every `data` key (so a spec can never fetch a URL) and every `datasets` key. */
+/** Removes every `data`/`datasets` key (so a spec can never fetch a URL) and every `href` key (so a click cannot open one). */
 function stripData(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(stripData);
   if (node === null || typeof node !== 'object') return node;
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(node)) if (k !== 'data' && k !== 'datasets') out[k] = stripData(v);
+  for (const [k, v] of Object.entries(node)) if (k !== 'data' && k !== 'datasets' && k !== 'href') out[k] = stripData(v);
   return out;
 }
 

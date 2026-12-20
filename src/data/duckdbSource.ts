@@ -39,7 +39,13 @@ function normalize(v: unknown, type: DataType): unknown {
 
 function toResult(table: Table): QueryResult {
   const fields = table.schema.fields;
-  const columns = fields.map((f) => f.name);
+  // SELECT a.x, b.x gives two columns named x; rename the repeats so no value is overwritten.
+  const seen = new Map<string, number>();
+  const columns = fields.map((f) => {
+    const n = (seen.get(f.name) ?? 0) + 1;
+    seen.set(f.name, n);
+    return n === 1 ? f.name : `${f.name}_${n}`;
+  });
   const rows: Row[] = new Array(table.numRows);
   const vectors = fields.map((_, i) => table.getChildAt(i)!);
   for (let r = 0; r < table.numRows; r++) {
@@ -50,11 +56,13 @@ function toResult(table: Table): QueryResult {
   return { columns, rows, rowCount: table.numRows };
 }
 
+class SqlTimeout extends Error {}
+
 /** Runs a model-written query with a time limit and a row limit, so one bad query cannot hang or crash the page. */
 async function runLimited(conn: duckdb.AsyncDuckDBConnection, sql: string): Promise<QueryResult> {
-  let timedOut = false;
-  const timer = setTimeout(() => { timedOut = true; void conn.cancelSent(); }, CONFIG.sqlTimeoutMs);
-  try {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new SqlTimeout()), CONFIG.sqlTimeoutMs); });
+  const collect = async () => {
     const reader = await conn.send(sql, true);
     const batches: RecordBatch[] = [];
     let n = 0;
@@ -63,21 +71,19 @@ async function runLimited(conn: duckdb.AsyncDuckDBConnection, sql: string): Prom
       n += b.numRows;
       if (n > CONFIG.maxResultRows) break;
     }
-    if (n > CONFIG.maxResultRows) await conn.cancelSent();
-    if (timedOut) throw new Error('timeout');
     const r = toResult(batches.length ? new Table(batches) : new Table(reader.schema));
     if (n <= CONFIG.maxResultRows) return r;
     return { ...r, rows: r.rows.slice(0, CONFIG.maxResultRows), rowCount: CONFIG.maxResultRows, truncated: true };
-  } catch (e) {
-    if (!timedOut) throw e;
-    throw new Error(`The query took longer than ${Math.round(CONFIG.sqlTimeoutMs / 1000)} s and was stopped. Try a simpler query.`);
+  };
+  try {
+    return await Promise.race([collect(), deadline]);
   } finally {
     clearTimeout(timer);
   }
 }
 
 const headerOnly = (head: string) => {
-  const nl = head.indexOf('\n');
+  const nl = head.search(/\r\n|\n|\r/); // old Mac files end lines with \r only
   return nl === -1 || head.slice(nl + 1).trim() === '';
 };
 
@@ -90,12 +96,19 @@ export async function loadCsv(file: File | { name: string; text: string }): Prom
   if (head.trim() === '') throw new DataLoadError('The file is empty.');
   if (headerOnly(head)) throw new DataLoadError('The file has a header but no rows.');
 
-  const db = await getDb();
   const fileName = `upload_${++loads}.csv`;
-  await db.registerFileBuffer(fileName, bytes);
-  const conn = await db.connect();
+  let db!: duckdb.AsyncDuckDB;
+  let conn!: duckdb.AsyncDuckDBConnection;
+  const open = async () => {
+    db = await getDb();
+    await db.registerFileBuffer(fileName, bytes.slice()); // a copy: the buffer is handed to the worker
+    conn = await db.connect();
+    await conn.query(`CREATE OR REPLACE TABLE upload AS SELECT * FROM read_csv_auto('${fileName}', sample_size = -1, null_padding = true)`);
+    // The AI queries a view, so a DELETE or UPDATE it writes fails instead of changing the user's data.
+    await conn.query('CREATE OR REPLACE VIEW data AS SELECT * FROM upload');
+  };
   try {
-    await conn.query(`CREATE OR REPLACE TABLE data AS SELECT * FROM read_csv_auto('${fileName}', sample_size = -1, null_padding = true)`);
+    await open();
   } catch (e) {
     throw new DataLoadError(`Could not read this CSV: ${(e as Error).message}`);
   }
@@ -121,7 +134,19 @@ export async function loadCsv(file: File | { name: string; text: string }): Prom
   return {
     label: `${file.name} · ${rowCount.toLocaleString('en-US')} rows · ${stats.length} columns`,
     describe: async () => schemaText,
-    query: (sql) => runLimited(conn, sql),
+    async query(sql) {
+      try {
+        return await runLimited(conn, sql);
+      } catch (e) {
+        if (!(e instanceof SqlTimeout)) throw e;
+        // A busy DuckDB worker cannot be interrupted, so restart it and load the file again.
+        const old = db;
+        dbPromise = null;
+        await old.terminate();
+        await open();
+        throw new Error(`The query took longer than ${Math.round(CONFIG.sqlTimeoutMs / 1000)} s and was stopped. Try a simpler query.`);
+      }
+    },
     fullTableCsv: async () => {
       const out = `export_${loads}.csv`;
       await conn.query(`COPY data TO '${out}' (HEADER, DELIMITER ',')`);
