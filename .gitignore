@@ -9,3 +9,4 @@ __screenshots__/
 .vitest/
 .claude/
 tsconfig.tsbuildinfo
+dist-e2e/

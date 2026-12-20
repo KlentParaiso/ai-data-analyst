@@ -5,19 +5,22 @@ import mvpWorker from '@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js?url
 import ehWasm from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
 import ehWorker from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url';
 import { CONFIG } from '../config';
+import { blobWorker } from '../blobWorker';
 import { DataLoadError, type DataSource, type QueryResult, type Row } from './types';
 import { quoteIdent, summarizeSchema, type ColumnStats } from './schemaSummary';
 
+const abs = (u: string) => new URL(u, location.href).href;
 let dbPromise: Promise<duckdb.AsyncDuckDB> | null = null;
 let loads = 0;
 
 function getDb(): Promise<duckdb.AsyncDuckDB> {
   dbPromise ??= (async () => {
     const bundle = await duckdb.selectBundle({
-      mvp: { mainModule: mvpWasm, mainWorker: mvpWorker },
-      eh: { mainModule: ehWasm, mainWorker: ehWorker },
+      // absolute, because a blob: worker cannot resolve relative paths
+      mvp: { mainModule: abs(mvpWasm), mainWorker: mvpWorker },
+      eh: { mainModule: abs(ehWasm), mainWorker: ehWorker },
     });
-    const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), new Worker(bundle.mainWorker!));
+    const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), blobWorker(bundle.mainWorker!, 'classic'));
     await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
     return db;
   })();

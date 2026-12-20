@@ -1,4 +1,6 @@
 import { CONFIG } from '../config';
+import { blobWorker } from '../blobWorker';
+import pythonWorkerUrl from './pythonWorker.ts?worker&url';
 
 export type PythonResult = {
   ok: boolean;
@@ -22,7 +24,7 @@ export function createPythonRunner(opts: { timeoutMs?: number } = {}): PythonRun
   let nextId = 0;
   let queue: Promise<unknown> = Promise.resolve();
 
-  const start = () => (worker ??= new Worker(new URL('./pythonWorker.ts', import.meta.url), { type: 'module' }));
+  const start = () => (worker ??= blobWorker(pythonWorkerUrl, 'module'));
 
   const runOne = (code: string, inputs: { dfCsv: string | null; lastResultCsv: string | null }) =>
     new Promise<PythonResult>((resolve) => {
