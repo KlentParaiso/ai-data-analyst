@@ -6,6 +6,8 @@ Upload a spreadsheet, ask a question in plain English, and an AI agent works out
 
 It runs almost entirely in your browser and costs nothing to run.
 
+![A real question on the live site: SQL, then Python, then a chart, then the answer](docs/screenshot.png)
+
 ## How it works
 
 ```
