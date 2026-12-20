@@ -117,3 +117,11 @@ Deno.test('visitorKey changes daily', async () => {
   const b = await visitorKey('1.2.3.4', 's', '2026-12-21');
   assert(a !== b);
 });
+
+Deno.test('a faked X-Forwarded-For cannot change who the visitor is', async () => {
+  const { deps, calls } = setup();
+  await handle(post(good, { 'x-forwarded-for': '6.6.6.6, 203.0.113.9', 'cf-connecting-ip': '203.0.113.9' }), deps);
+  await handle(post(good, { 'x-forwarded-for': '7.7.7.7, 203.0.113.9', 'cf-connecting-ip': '203.0.113.9' }), deps);
+  const expected = await visitorKey('203.0.113.9', 's', '2026-12-20');
+  assertEquals(calls.quota.map((q) => q[0]), [expected, expected]);
+});
