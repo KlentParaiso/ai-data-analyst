@@ -17,7 +17,10 @@
     "apache-arrow": "^21.2.0",
     "pyodide": "^314.0.8",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "vega": "^6.4.3",
+    "vega-embed": "^7.5.0",
+    "vega-lite": "^6.5.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
