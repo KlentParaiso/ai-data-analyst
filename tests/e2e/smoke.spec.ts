@@ -113,3 +113,19 @@ test('if Python cannot be downloaded, the step says so instead of hanging', asyn
   await expect(page.getByRole('article', { name: 'Python step' })).toContainText('Python could not be loaded', { timeout: 45_000 });
   await expect(page.getByText('Answered without Python.')).toBeVisible();
 });
+
+test('Stop ends a question that is taking too long', async ({ page }) => {
+  await page.route(PROXY, async (route: Route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    // never answers: the model is "thinking" forever
+  });
+  await pickSales(page);
+  await page.getByLabel('Your question').fill('How many orders?');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(page.getByText('Working on step 1…')).toBeVisible();
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(page.getByText('You stopped this question.')).toBeVisible();
+  await expect(page.getByText('Working on step 1…')).toBeHidden();
+  await expect(page.getByLabel('Your question')).toBeEnabled();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});

@@ -17,12 +17,22 @@ export async function runAgent(args: {
   const maxCalls = args.maxCalls ?? CONFIG.maxModelCalls;
   const history: ChatMessage[] = [...args.history, { role: 'user', content: args.question }];
   let freeCallsLeft: number | null = null;
+  // Stop waiting the moment the visitor presses Stop; a step already running finishes in the background.
+  const untilStopped = <T>(p: Promise<T>): Promise<T> => {
+    const s = args.signal;
+    if (!s) return p;
+    return new Promise<T>((resolve, reject) => {
+      const onAbort = () => reject(s.reason);
+      s.addEventListener('abort', onAbort, { once: true });
+      p.then(resolve, reject).finally(() => s.removeEventListener('abort', onAbort));
+    });
+  };
 
   for (let call = 1; call <= maxCalls; call++) {
     args.signal?.throwIfAborted();
     const lastCall = call === maxCalls;
     if (lastCall) history.push({ role: 'user', content: FORCE_ANSWER });
-    const res = await args.llm(lastCall ? { messages: history } : { messages: history, tools: args.toolbox.defs });
+    const res = await untilStopped(args.llm(lastCall ? { messages: history } : { messages: history, tools: args.toolbox.defs }));
     freeCallsLeft = res.freeCallsLeft ?? freeCallsLeft;
     const msg = res.message;
     history.push(msg);
@@ -36,7 +46,7 @@ export async function runAgent(args: {
 
     let final: string | undefined;
     for (const tc of msg.tool_calls) {
-      const out = await args.toolbox.execute(tc);
+      const out = await untilStopped(args.toolbox.execute(tc));
       history.push({ role: 'tool', tool_call_id: tc.id, content: out.forModel });
       args.onStep(out.step);
       if (out.final !== undefined) final = out.final;

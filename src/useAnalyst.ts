@@ -10,7 +10,7 @@ import { rememberTurn, runAgent } from './agent/runAgent';
 import { buildSystemPrompt } from './agent/systemPrompt';
 
 export type Sample = { id: string; file: string; title: string; questions: string[] };
-export type Turn = { question: string; steps: Step[]; answer: string | null; done: boolean };
+export type Turn = { question: string; steps: Step[]; answer: string | null; done: boolean; stopped?: boolean };
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -32,6 +32,7 @@ export function useAnalyst() {
   const [freeCallsLeft, setFreeCallsLeft] = useState<number | null>(null);
   const toolbox = useRef<Toolbox | null>(null);
   const history = useRef<ChatMessage[]>([]);
+  const running = useRef<AbortController | null>(null);
 
   useEffect(() => {
     fetch(`${BASE}samples/samples.json`).then((r) => r.json()).then(setSamples).catch(() => setSamples([]));
@@ -77,16 +78,18 @@ export function useAnalyst() {
     const index = turns.length;
     setTurns((t) => [...t, { question, steps: [], answer: null, done: false }]);
     const update = (fn: (t: Turn) => Turn) => setTurns((all) => all.map((t, i) => (i === index ? fn(t) : t)));
+    const ctrl = (running.current = new AbortController());
     try {
       const out = await runAgent({
-        question, history: history.current, llm, toolbox: toolbox.current,
+        question, history: history.current, llm, toolbox: toolbox.current, signal: ctrl.signal,
         onStep: (s) => update((t) => ({ ...t, steps: [...t.steps, s] })),
       });
       history.current = rememberTurn(history.current, question, out.answer);
       if (out.freeCallsLeft !== null) setFreeCallsLeft(out.freeCallsLeft);
       update((t) => ({ ...t, answer: out.answer, done: true }));
     } catch (e) {
-      update((t) => ({ ...t, done: true }));
+      update((t) => ({ ...t, done: true, stopped: ctrl.signal.aborted }));
+      if (ctrl.signal.aborted) return;
       if (e instanceof LimitError) {
         setLimit(e.reason);
         if (e.reason === 'visitor') setFreeCallsLeft(0);
@@ -95,7 +98,8 @@ export function useAnalyst() {
       setBusy(false);
     }
   };
+  const stop = () => running.current?.abort();
 
   const suggestions = samples.find((s) => s.id === sampleId)?.questions ?? [];
-  return { samples, source, preview, loading, loadError, loadFile, loadSample, turns, ask, busy, limit, error, freeCallsLeft, suggestions };
+  return { samples, source, preview, loading, loadError, loadFile, loadSample, turns, ask, stop, busy, limit, error, freeCallsLeft, suggestions };
 }

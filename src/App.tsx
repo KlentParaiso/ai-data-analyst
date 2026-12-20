@@ -45,7 +45,7 @@ export default function App() {
         <DatasetPicker samples={a.samples} label={a.source?.label ?? null} preview={a.preview} loading={a.loading} busy={a.busy}
           error={a.loadError} onFile={a.loadFile} onSample={a.loadSample} />
 
-        {a.source && <QuestionBox disabled={a.busy} suggestions={a.suggestions} onAsk={a.ask} />}
+        {a.source && <QuestionBox disabled={a.busy} suggestions={a.suggestions} onAsk={a.ask} onStop={a.stop} />}
 
         {a.turns.map((t, i) => {
           let n = 0;
@@ -64,7 +64,8 @@ export default function App() {
                 </ol>
               )}
               {t.answer && <AnswerView text={t.answer} />}
-              {t.done && !t.answer && i === a.turns.length - 1 && !a.limit && !a.error && (
+              {t.stopped && <p className="text-sm text-muted">You stopped this question.</p>}
+              {t.done && !t.answer && !t.stopped && i === a.turns.length - 1 && !a.limit && !a.error && (
                 <p className="text-sm text-muted">The agent stopped without an answer. Try asking in a different way.</p>
               )}
             </section>

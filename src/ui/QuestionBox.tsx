@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-export function QuestionBox(props: { disabled: boolean; suggestions: string[]; onAsk: (q: string) => void }) {
+export function QuestionBox(props: { disabled: boolean; suggestions: string[]; onAsk: (q: string) => void; onStop?: () => void }) {
   const [q, setQ] = useState('');
   const submit = (text: string) => {
     if (!text.trim() || props.disabled) return;
@@ -19,8 +19,13 @@ export function QuestionBox(props: { disabled: boolean; suggestions: string[]; o
           onChange={(e) => setQ(e.target.value)}
           disabled={props.disabled}
         />
-        <button type="submit" disabled={props.disabled || !q.trim()}
-          className="rounded-md bg-accent px-5 py-2 text-sm font-medium text-white transition-opacity disabled:opacity-35">Ask</button>
+        {props.disabled && props.onStop ? (
+          <button type="button" onClick={props.onStop}
+            className="rounded-md border border-rule bg-surface px-5 py-2 text-sm font-medium text-ink transition-colors hover:border-danger hover:text-danger">Stop</button>
+        ) : (
+          <button type="submit" disabled={props.disabled || !q.trim()}
+            className="rounded-md bg-accent px-5 py-2 text-sm font-medium text-white transition-opacity disabled:opacity-35">Ask</button>
+        )}
       </form>
       {props.suggestions.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">

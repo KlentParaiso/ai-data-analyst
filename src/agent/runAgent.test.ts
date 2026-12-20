@@ -118,3 +118,12 @@ test('a long chat only remembers recent questions and answers, so requests stay 
   expect(h[1]).toEqual({ role: 'user', content: 'question 15' });
   expect(h.at(-1)).toEqual({ role: 'assistant', content: 'I could not answer that question.' });
 });
+
+test('abort ends a model call that is still waiting', async () => {
+  const ctrl = new AbortController();
+  const llm = vi.fn(() => new Promise<ChatResponse>(() => {}));
+  const run = runAgent({ question: 'Q', history: base, llm, toolbox, signal: ctrl.signal, onStep: () => {} }).catch((e) => e);
+  await Promise.resolve();
+  ctrl.abort();
+  expect((await run).name).toBe('AbortError');
+});
