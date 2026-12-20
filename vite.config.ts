@@ -6,4 +6,5 @@ export default defineConfig({
   base: '/ai-data-analyst/',
   plugins: [react(), tailwindcss()],
   worker: { format: 'es' },
+  optimizeDeps: { exclude: ['pyodide', '@duckdb/duckdb-wasm'] },
 });
