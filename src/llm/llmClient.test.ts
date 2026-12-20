@@ -52,7 +52,7 @@ test('retries once on a short upstream 429', async () => {
 });
 
 test('does not retry a long upstream 429', async () => {
-  const fetchFn = vi.fn(async () => limited('upstream', { 'retry-after': '60' }));
+  const fetchFn = vi.fn(async () => limited('upstream', { 'retry-after': '61' }));
   const sleep = vi.fn(async () => {});
   const llm = createLlmClient({ getUserKey: () => null, fetchFn, sleep });
   const err = await llm(req).catch((e) => e);
@@ -74,4 +74,23 @@ test('other errors carry status and a short body', async () => {
   const err = await llm(req).catch((e) => e);
   expect(err.message).toContain('500');
   expect(err.message.length).toBeLessThan(260);
+});
+
+const googleBusy = (delay: string) =>
+  new Response(JSON.stringify([{ error: { code: 429, status: 'RESOURCE_EXHAUSTED', details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: delay }] } }]), { status: 429 });
+
+test('own key: waits the delay Google puts in the reply body, then retries', async () => {
+  const fetchFn = vi.fn().mockResolvedValueOnce(googleBusy('37s')).mockResolvedValueOnce(ok());
+  const sleep = vi.fn(async () => {});
+  const llm = createLlmClient({ getUserKey: () => 'k1', fetchFn, sleep });
+  await expect(llm(req)).resolves.toBeTruthy();
+  expect(sleep).toHaveBeenCalledWith(37000);
+});
+
+test('a busy wait up to a minute is waited out', async () => {
+  const fetchFn = vi.fn().mockResolvedValueOnce(limited('upstream', { 'retry-after': '55' })).mockResolvedValueOnce(ok());
+  const sleep = vi.fn(async () => {});
+  const llm = createLlmClient({ getUserKey: () => null, fetchFn, sleep });
+  await expect(llm(req)).resolves.toBeTruthy();
+  expect(sleep).toHaveBeenCalledWith(55000);
 });

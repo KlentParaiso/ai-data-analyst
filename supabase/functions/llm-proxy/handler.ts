@@ -49,7 +49,9 @@ export async function handle(req: Request, deps: ProxyDeps): Promise<Response> {
     body: JSON.stringify(upstreamBody),
   });
   if (res.status === 429) {
-    const retry = res.headers.get('retry-after');
+    // Google puts its wait in the body as "retryDelay": "23.4s", rarely in a header.
+    const delay = /"retryDelay"\s*:\s*"([\d.]+)s"/.exec(await res.text().catch(() => ''))?.[1];
+    const retry = res.headers.get('retry-after') ?? (delay ? String(Math.ceil(Number(delay))) : null);
     return json(429, { reason: 'upstream' }, retry ? { 'retry-after': retry } : {});
   }
   return new Response(await res.text(), {

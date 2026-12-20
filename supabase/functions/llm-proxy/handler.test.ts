@@ -102,6 +102,14 @@ Deno.test('upstream 429', async () => {
   assertEquals(res.headers.get('retry-after'), '7');
 });
 
+Deno.test('upstream 429: passes on the wait Google puts in the reply body', async () => {
+  const body = JSON.stringify([{ error: { code: 429, details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '23.4s' }] } }]);
+  const { deps } = setup({ fetchUpstream: async () => new Response(body, { status: 429 }) });
+  const res = await handle(post(good), deps);
+  assertEquals(res.status, 429);
+  assertEquals(res.headers.get('retry-after'), '24');
+});
+
 Deno.test('never stores raw IPs and uses limits from env', async () => {
   const { deps, calls } = setup();
   await handle(post(good), deps);

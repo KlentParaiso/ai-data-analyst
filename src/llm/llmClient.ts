@@ -1,7 +1,7 @@
 import { CONFIG } from '../config';
 import { LimitError, type AssistantMessage, type LimitReason, type LlmClient } from './types';
 
-const MAX_RETRY_WAIT_S = 20;
+const MAX_RETRY_WAIT_S = 60;
 
 export function createLlmClient(opts: {
   getUserKey: () => string | null;
@@ -28,9 +28,12 @@ export function createLlmClient(opts: {
 
     let res = await send();
     for (let retried = false; res.status === 429; retried = true) {
-      const body = await res.json().catch(() => ({}));
+      const text = await res.text().catch(() => '');
+      const body = (() => { try { return JSON.parse(text); } catch { return {}; } })();
       const reason: LimitReason = userKey ? 'upstream' : (body.reason ?? 'upstream');
-      const wait = Number(res.headers.get('retry-after'));
+      // Google puts its wait in the body as "retryDelay": "37s"; the proxy sends it as a header.
+      const delay = /"retryDelay"\s*:\s*"([\d.]+)s"/.exec(text)?.[1];
+      const wait = Math.ceil(Number(res.headers.get('retry-after') ?? delay));
       if (reason !== 'upstream' || retried || !(wait > 0 && wait <= MAX_RETRY_WAIT_S)) throw new LimitError(reason);
       await sleep(wait * 1000);
       res = await send();
