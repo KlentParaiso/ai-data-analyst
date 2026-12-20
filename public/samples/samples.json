@@ -1,0 +1,32 @@
+[
+  {
+    "id": "sales",
+    "file": "sales.csv",
+    "title": "Store sales 2023–2025",
+    "questions": [
+      "Which region grew fastest from 2023 to 2025?",
+      "How strong is the Q4 seasonality? Show revenue by month.",
+      "Which category has the highest average order value, and is the difference significant?"
+    ]
+  },
+  {
+    "id": "saas_metrics",
+    "file": "saas_metrics.csv",
+    "title": "SaaS metrics by plan",
+    "questions": [
+      "Which month had the biggest churn spike, and in which plan?",
+      "Plot MRR over time for each plan.",
+      "What is the average monthly churn rate for each plan?"
+    ]
+  },
+  {
+    "id": "weather",
+    "file": "weather.csv",
+    "title": "Daily weather, 5 cities",
+    "questions": [
+      "Which city is the rainiest, and by how much?",
+      "Is temperature correlated with rain in each city?",
+      "Plot the average monthly temperature for each city."
+    ]
+  }
+]
