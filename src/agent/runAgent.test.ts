@@ -127,3 +127,12 @@ test('abort ends a model call that is still waiting', async () => {
   ctrl.abort();
   expect((await run).name).toBe('AbortError');
 });
+
+test('system prompt for the Postgres demo database', () => {
+  const p = buildSystemPrompt('SCHEMA-TEXT', 'postgres');
+  expect(p).toContain('SCHEMA-TEXT');
+  expect(p).toContain('Postgres');
+  expect(p).toContain('demo.');
+  expect(p).toContain('df is not available');
+  expect(p).not.toContain('table named data');
+});

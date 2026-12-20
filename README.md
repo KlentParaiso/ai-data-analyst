@@ -28,12 +28,15 @@ It runs almost entirely in your browser and costs nothing to run.
 2. It calls tools: `run_sql`, `run_python`, `make_chart` and `final_answer`. Each result goes back to the model, which can look again, re-check or change course.
 3. After at most 8 model calls it must answer. The answer is shown as plain text, with every step above it.
 
+**Demo database (Postgres).** Besides CSV files, you can pick a demo shop database with three related tables (customers, products, orders) on Supabase. Then `run_sql` goes to a second Edge Function, `demo-sql`, which runs one `SELECT` at a time in a read-only transaction, logged in as a role that can read only those three tables, with a 5 s time limit and 500 rows per result. That role's random password is created inside the database by the migration, so it never appears in code or settings.
+
 ## How it stays free and safe
 
 - **No paid services.** GitHub Pages hosting, a Supabase free project and a Gemini key from a Google project with no billing account. When a free limit is reached, requests are refused; nothing is charged.
 - **Daily limits** in the proxy: 30 AI calls per visitor and 400 overall, checked in one Postgres function. Visitors are counted by a salted daily hash of their IP, never the IP itself.
 - **Your file stays in your browser.** Only column names, sample rows and step results go to the model.
 - **Prompt-injection hardening.** A malicious cell could try to make the AI send data elsewhere. A Content Security Policy limits the page and its workers to this site, Google's API and the Python package CDN; Python has no network access beyond its own packages; charts cannot load URLs or links; the AI queries a read-only view.
+- **Demo database is read-only three ways:** a read-only transaction, a role with only `SELECT` on the demo tables, and one statement per request. It has its own daily limit: 100 queries per visitor, 2,000 overall.
 - **Limits on runaway work.** SQL stops after 30 s and 100,000 rows, Python after 30 s, charts at 5,000 points.
 
 ## Run it locally

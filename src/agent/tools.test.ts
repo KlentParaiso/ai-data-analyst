@@ -3,7 +3,7 @@ import { createToolbox } from './tools';
 import { parseCsv, toCsv, cutBytes } from './truncate';
 import type { DataSource, QueryResult } from '../data/types';
 import type { PythonRunner, PythonResult } from '../python/pythonRunner';
-import type { ToolCall } from '../llm/types';
+import { LimitError, type ToolCall } from '../llm/types';
 
 const call = (name: string, args: unknown, raw?: string): ToolCall =>
   ({ id: 'c1', type: 'function', function: { name, arguments: raw ?? JSON.stringify(args) } });
@@ -122,4 +122,9 @@ test('a Python result over the row limit is cut, like SQL', async () => {
   expect(out.forModel).toContain('result set: more than 100000 rows');
   const chart = await f.toolbox.execute(call('make_chart', { title: 't', spec: { mark: 'bar', encoding: { x: { field: 'n', type: 'quantitative' } } } }));
   expect(chart.forModel).toContain('from 100000 rows');
+});
+
+test('a daily-limit error from the database ends the question instead of going to the AI', async () => {
+  const f = fakes(new LimitError('visitor'));
+  await expect(f.toolbox.execute(call('run_sql', { query: 'select 1' }))).rejects.toBeInstanceOf(LimitError);
 });

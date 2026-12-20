@@ -129,3 +129,28 @@ test('Stop ends a question that is taking too long', async ({ page }) => {
   await expect(page.getByLabel('Your question')).toBeEnabled();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+test('demo database (Postgres): SQL runs on the server, then an answer', async ({ page }) => {
+  const sent: unknown[] = [];
+  await page.route('https://proxy.test/functions/v1/demo-sql', async (route: Route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const body = route.request().postDataJSON();
+    sent.push(body);
+    const out = body.describe
+      ? { schema: 'Postgres database, schema demo (read-only): 3 tables.' }
+      : { columns: ['country', 'revenue'], rows: [{ country: 'US', revenue: 1200.5 }, { country: 'UK', revenue: 800 }], rowCount: 2, truncated: false };
+    await route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(out) });
+  });
+  await fakeModel(page, [
+    toolReply('run_sql', { query: 'select c.country, sum(o.quantity * p.price) revenue from demo.orders o join demo.customers c on c.id = o.customer_id join demo.products p on p.id = o.product_id group by 1' }),
+    toolReply('final_answer', { text: 'The US brings in the most revenue.' }),
+  ]);
+  await page.goto('./');
+  await page.getByRole('button', { name: /Demo database \(Postgres\)/ }).click();
+  await expect(page.getByText('Demo database · Postgres · 3 tables')).toBeVisible();
+  await page.getByRole('button', { name: 'Which country brings in the most revenue?' }).click();
+  await expect(page.getByRole('article', { name: 'SQL step' })).toContainText('1200.5');
+  await expect(page.getByText('The US brings in the most revenue.')).toBeVisible();
+  expect(sent).toContainEqual({ describe: true });
+  expect(sent).toContainEqual(expect.objectContaining({ sql: expect.stringContaining('demo.orders') }));
+});

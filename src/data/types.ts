@@ -9,6 +9,10 @@ export interface DataSource {
   describe(): Promise<string>;
   /** Full result of one SQL statement. */
   query(sql: string): Promise<QueryResult>;
+  /** Set for the Postgres demo database; the default is DuckDB. */
+  dialect?: 'postgres';
+  /** Query for the 5-row preview; the default reads table data. */
+  previewSql?: string;
   /** Whole dataset as CSV for Python's df; null when not available. */
   fullTableCsv(): Promise<string | null>;
 }

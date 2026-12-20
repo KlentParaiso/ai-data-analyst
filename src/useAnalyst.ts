@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadCsv } from './data/duckdbSource';
+import { createPostgresDemoSource } from './data/postgresDemoSource';
 import type { DataSource, QueryResult } from './data/types';
 import { createPythonRunner } from './python/pythonRunner';
 import { createLlmClient } from './llm/llmClient';
@@ -9,7 +10,17 @@ import { createToolbox, type Step, type Toolbox } from './agent/tools';
 import { rememberTurn, runAgent } from './agent/runAgent';
 import { buildSystemPrompt } from './agent/systemPrompt';
 
-export type Sample = { id: string; file: string; title: string; questions: string[] };
+export type Sample = { id: string; file: string; title: string; questions: string[]; postgres?: true };
+
+// Not a CSV file, so it is listed here rather than in the generated samples.json.
+const DEMO_DB: Sample = {
+  id: 'demo_db', file: '3 tables', title: 'Demo database (Postgres)', postgres: true,
+  questions: [
+    'Which country brings in the most revenue?',
+    'Who are the top 5 customers by total spend, and what do they buy most?',
+    'Plot monthly revenue for each product category.',
+  ],
+};
 export type Turn = { question: string; steps: Step[]; answer: string | null; done: boolean; stopped?: boolean };
 
 const BASE = import.meta.env.BASE_URL;
@@ -35,7 +46,7 @@ export function useAnalyst() {
   const running = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    fetch(`${BASE}samples/samples.json`).then((r) => r.json()).then(setSamples).catch(() => setSamples([]));
+    fetch(`${BASE}samples/samples.json`).then((r) => r.json()).then((list: Sample[]) => setSamples([...list, DEMO_DB])).catch(() => setSamples([DEMO_DB]));
   }, []);
 
   const useSource = useCallback(async (make: () => Promise<DataSource>, id: string | null) => {
@@ -46,9 +57,9 @@ export function useAnalyst() {
     setError(null);
     try {
       const src = await make();
-      setPreview(await src.query('SELECT * FROM data LIMIT 5'));
+      setPreview(await src.query(src.previewSql ?? 'SELECT * FROM data LIMIT 5'));
       toolbox.current = createToolbox({ source: src, python });
-      history.current = [{ role: 'system', content: buildSystemPrompt(await src.describe()) }];
+      history.current = [{ role: 'system', content: buildSystemPrompt(await src.describe(), src.dialect) }];
       setSource(src);
       setSampleId(id);
     } catch (e) {
@@ -64,6 +75,7 @@ export function useAnalyst() {
   const loadSample = (id: string) => {
     const s = samples.find((x) => x.id === id);
     if (!s) return;
+    if (s.postgres) return useSource(async () => createPostgresDemoSource(), id);
     return useSource(async () => {
       const res = await fetch(`${BASE}samples/${s.file}`);
       return loadCsv({ name: s.file, text: await res.text() });

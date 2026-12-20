@@ -1,7 +1,7 @@
 import { CONFIG } from '../config';
 import type { DataSource, QueryResult } from '../data/types';
 import type { PythonResult, PythonRunner } from '../python/pythonRunner';
-import type { ToolCall, ToolDef } from '../llm/types';
+import { LimitError, type ToolCall, type ToolDef } from '../llm/types';
 import { prepareSpec } from '../chart/prepareSpec';
 import { cutBytes, parseCsv, toCsv, toModelTable } from './truncate';
 
@@ -22,7 +22,7 @@ const fn = (name: string, description: string, properties: object, required: str
 });
 
 const DEFS: ToolDef[] = [
-  fn('run_sql', 'Run one DuckDB SQL query on the table named data. Returns the row count and the first 50 rows. The full result becomes last_result.',
+  fn('run_sql', 'Run one SQL query on the data described in the system prompt. Returns the row count and the first 50 rows. The full result becomes last_result.',
     { query: { type: 'string', description: 'One DuckDB SQL statement.' } }, ['query']),
   fn('run_python', 'Run Python (pandas as pd, numpy as np). df is the whole dataset and last_result is the latest result, both pandas DataFrames (either may be None). Print what you need. Assign result = <DataFrame> to make it the data for the next chart.',
     { code: { type: 'string', description: 'Python code.' } }, ['code']),
@@ -49,6 +49,7 @@ export function createToolbox(deps: { source: DataSource; python: PythonRunner }
         lastResult = result;
         return { forModel: toModelTable(result, CONFIG.rowsToModel), step: { kind: 'sql', query: q, result } };
       } catch (e) {
+        if (e instanceof LimitError) throw e; // out of free queries: end the question, like the AI's own limit
         const msg = (e as Error).message;
         return { forModel: `SQL error: ${msg}`, step: { kind: 'sql', query: q, error: msg } };
       }
