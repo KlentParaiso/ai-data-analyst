@@ -1,5 +1,11 @@
 import { CONFIG } from '../config';
 import type { Row } from '../data/types';
+import { compile, type TopLevelSpec } from 'vega-lite';
+
+/** Vega errors quote the whole spec, data included; keep only the words. */
+export function shortChartError(message: string): string {
+  return message.replace(/\s*\{[\s\S]*\}/, '').trim();
+}
 
 const SCHEMA = 'https://vega.github.io/schema/vega-lite/v6.json';
 
@@ -16,14 +22,18 @@ export function prepareSpec(spec: unknown, data: Row[]): { spec: object; truncat
   if (spec === null || typeof spec !== 'object' || Array.isArray(spec)) throw new Error('Invalid chart spec');
   const truncated = data.length > CONFIG.chartMaxPoints;
   const clean = stripData(spec) as Record<string, unknown>;
-  return {
-    spec: {
-      ...clean,
-      $schema: SCHEMA,
-      width: clean.width ?? 'container',
-      height: clean.height ?? 260,
-      data: { values: truncated ? data.slice(0, CONFIG.chartMaxPoints) : data },
-    },
-    truncated,
+  const ready = {
+    ...clean,
+    $schema: SCHEMA,
+    width: clean.width ?? 'container',
+    height: clean.height ?? 260,
+    data: { values: truncated ? data.slice(0, CONFIG.chartMaxPoints) : data },
   };
+  // Check it now, so a spec that cannot be drawn goes back to the AI as an error it can fix.
+  try {
+    compile(ready as TopLevelSpec);
+  } catch (e) {
+    throw new Error(shortChartError((e as Error).message));
+  }
+  return { spec: ready, truncated };
 }

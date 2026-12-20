@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import embed from 'vega-embed';
+import { shortChartError } from './prepareSpec';
 
 // Matches the page: IBM Plex, quiet axes, the page's palette.
 const THEME = {
@@ -27,7 +28,7 @@ export function ChartView({ spec }: { spec: object }) {
     setError(null);
     embed(ref.current, spec as never, { actions: false, renderer: 'svg', config: THEME as never })
       .then((r) => (finalize = () => r.finalize()))
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => setError(shortChartError(e.message)));
     return () => finalize?.();
   }, [spec]);
   return (

@@ -1,12 +1,12 @@
 import { test, expect } from 'vitest';
-import { prepareSpec } from './prepareSpec';
+import { prepareSpec, shortChartError } from './prepareSpec';
 
 const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ x: i, y: i * 2 }));
 
 test('injects data and strips urls', () => {
   const data = rows(3);
   const { spec, truncated } = prepareSpec(
-    { data: { url: 'https://evil/x.json' }, mark: 'bar', layer: [{ data: { url: 'https://evil/y.json' }, mark: 'line' }] },
+    { data: { url: 'https://evil/x.json' }, layer: [{ data: { url: 'https://evil/y.json' }, mark: 'line' }, { mark: 'bar' }], encoding: { x: { field: 'x', type: 'quantitative' } } },
     data,
   );
   expect((spec as { data: unknown }).data).toEqual({ values: data });
@@ -42,4 +42,20 @@ test('defaults to a readable height but keeps one the model set', () => {
 test('removes href so a chart click cannot open another website with the data in the link', () => {
   const { spec } = prepareSpec({ mark: { type: 'bar', href: 'https://evil.example' }, encoding: { href: { field: 'u' }, x: { field: 'a' } } }, []);
   expect(JSON.stringify(spec)).not.toContain('href');
+});
+
+test('a spec Vega-Lite cannot draw is refused here, with a short message the AI can act on', () => {
+  const rows = [{ month: '2023-01-01', revenue: 5 }];
+  // seen live: the model put "mark" inside "encoding"
+  const bad = { encoding: { mark: 'line', x: { field: 'month', type: 'temporal' }, y: { field: 'revenue', type: 'quantitative' } } };
+  let msg = '';
+  try { prepareSpec(bad, rows); } catch (e) { msg = (e as Error).message; }
+  expect(msg).toMatch(/mark/);
+  expect(msg).not.toContain('{');
+  expect(msg).not.toContain('revenue');
+});
+
+test('long chart errors lose the spec and data dump', () => {
+  expect(shortChartError('Invalid specification {"data":{"values":[1,2,3]}}. Make sure the specification includes "mark".'))
+    .toBe('Invalid specification. Make sure the specification includes "mark".');
 });
