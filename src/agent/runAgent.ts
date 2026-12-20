@@ -1,0 +1,47 @@
+import { CONFIG } from '../config';
+import type { ChatMessage, LlmClient } from '../llm/types';
+import type { Step, Toolbox } from './tools';
+
+const FORCE_ANSWER = 'You have used your analysis budget. Give your best answer now from the results so far, in at most 5 sentences.';
+
+export async function runAgent(args: {
+  question: string;
+  /** Starts with the system message. */
+  history: ChatMessage[];
+  llm: LlmClient;
+  toolbox: Toolbox;
+  maxCalls?: number;
+  onStep: (s: Step) => void;
+  signal?: AbortSignal;
+}): Promise<{ answer: string | null; history: ChatMessage[]; freeCallsLeft: number | null }> {
+  const maxCalls = args.maxCalls ?? CONFIG.maxModelCalls;
+  const history: ChatMessage[] = [...args.history, { role: 'user', content: args.question }];
+  let freeCallsLeft: number | null = null;
+
+  for (let call = 1; call <= maxCalls; call++) {
+    args.signal?.throwIfAborted();
+    const lastCall = call === maxCalls;
+    if (lastCall) history.push({ role: 'user', content: FORCE_ANSWER });
+    const res = await args.llm(lastCall ? { messages: history } : { messages: history, tools: args.toolbox.defs });
+    freeCallsLeft = res.freeCallsLeft ?? freeCallsLeft;
+    const msg = res.message;
+    history.push(msg);
+
+    if (!msg.tool_calls?.length || lastCall) {
+      const answer = msg.content?.trim() || null;
+      if (answer) args.onStep({ kind: 'answer', text: answer });
+      return { answer, history, freeCallsLeft };
+    }
+    if (msg.content?.trim()) args.onStep({ kind: 'thinking', text: msg.content.trim() });
+
+    let final: string | undefined;
+    for (const tc of msg.tool_calls) {
+      const out = await args.toolbox.execute(tc);
+      history.push({ role: 'tool', tool_call_id: tc.id, content: out.forModel });
+      args.onStep(out.step);
+      if (out.final !== undefined) final = out.final;
+    }
+    if (final !== undefined) return { answer: final, history, freeCallsLeft };
+  }
+  return { answer: null, history, freeCallsLeft }; // only reached when maxCalls < 1
+}
