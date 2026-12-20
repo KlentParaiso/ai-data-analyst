@@ -6,7 +6,7 @@ import { createLlmClient } from './llm/llmClient';
 import { getUserKey } from './llm/keyStore';
 import { LimitError, type ChatMessage, type LimitReason } from './llm/types';
 import { createToolbox, type Step, type Toolbox } from './agent/tools';
-import { runAgent } from './agent/runAgent';
+import { rememberTurn, runAgent } from './agent/runAgent';
 import { buildSystemPrompt } from './agent/systemPrompt';
 
 export type Sample = { id: string; file: string; title: string; questions: string[] };
@@ -82,7 +82,7 @@ export function useAnalyst() {
         question, history: history.current, llm, toolbox: toolbox.current,
         onStep: (s) => update((t) => ({ ...t, steps: [...t.steps, s] })),
       });
-      history.current = out.history;
+      history.current = rememberTurn(history.current, question, out.answer);
       if (out.freeCallsLeft !== null) setFreeCallsLeft(out.freeCallsLeft);
       update((t) => ({ ...t, answer: out.answer, done: true }));
     } catch (e) {

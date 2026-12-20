@@ -57,7 +57,14 @@ async function run(msg: RunMessage): Promise<PythonResult> {
 }
 
 self.onmessage = async (ev: MessageEvent<RunMessage>) => {
-  await getPy();
+  try {
+    await getPy();
+  } catch (e) {
+    pyPromise = null; // try the download again next time
+    const error = `Python could not be loaded (${(e as Error).message}). Check the internet connection and try again.`;
+    self.postMessage({ id: ev.data.id, result: { ok: false, stdout: '', value: null, error, resultCsv: null } });
+    return;
+  }
   self.postMessage({ id: ev.data.id, started: true });
   const result = await run(ev.data);
   self.postMessage({ id: ev.data.id, result });

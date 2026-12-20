@@ -30,11 +30,12 @@ test('rejects files over 50 MB', async () => {
   await expect(loadCsv({ name: 'big.csv', text })).rejects.toBeInstanceOf(DataLoadError);
 });
 
-test('big results come back whole', async () => {
-  const text = 'x\n' + Array.from({ length: 500_000 }, (_, i) => i).join('\n') + '\n';
+test('results up to the row limit come back whole', async () => {
+  const text = 'x\n' + Array.from({ length: CONFIG.maxResultRows }, (_, i) => i).join('\n') + '\n';
   const src = await loadCsv({ name: 'many.csv', text });
   const r = await src.query('SELECT * FROM data');
-  expect(r.rowCount).toBe(500_000);
+  expect(r.rowCount).toBe(CONFIG.maxResultRows);
+  expect(r.truncated).toBeUndefined();
   expect(typeof r.rows[0].x).toBe('number');
 });
 
@@ -51,3 +52,22 @@ test('sql errors reject with the DuckDB message', async () => {
   const src = await loadCsv({ name: 'e2.csv', text: 'a\n1\n' });
   await expect(src.query('SELECT nope FROM data')).rejects.toThrow(/nope/);
 });
+
+test('a runaway query is stopped, and the data still works afterwards', async () => {
+  const src = await loadCsv({ name: 'sales.csv', text: salesCsv });
+  const saved = CONFIG.sqlTimeoutMs;
+  (CONFIG as { sqlTimeoutMs: number }).sqlTimeoutMs = 2000;
+  try {
+    await expect(src.query('SELECT sum(range) FROM range(1000000000000)')).rejects.toThrow(/took longer than 2 s/);
+  } finally {
+    (CONFIG as { sqlTimeoutMs: number }).sqlTimeoutMs = saved;
+  }
+  expect((await src.query('SELECT count(*) AS n FROM data')).rows[0].n).toBeGreaterThan(0);
+}, 60_000);
+
+test('a huge result is cut off instead of filling up memory', async () => {
+  const src = await loadCsv({ name: 'sales.csv', text: salesCsv });
+  const r = await src.query('SELECT a.order_id, b.order_id AS o2 FROM data a, data b');
+  expect(r.rows.length).toBe(CONFIG.maxResultRows);
+  expect(r.truncated).toBe(true);
+}, 60_000);

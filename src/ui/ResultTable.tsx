@@ -37,7 +37,7 @@ export function ResultTable({ result, maxRows }: { result: QueryResult; maxRows:
         </table>
       </div>
       <p className="mt-1.5 font-mono text-[11px] text-faint">
-        {result.rowCount.toLocaleString('en-US')} {result.rowCount === 1 ? 'row' : 'rows'}
+        {result.rowCount.toLocaleString('en-US')}{result.truncated ? '+' : ''} {result.rowCount === 1 ? 'row' : 'rows'}
         {result.rowCount > rows.length ? ` · showing first ${rows.length}` : ''}
       </p>
     </div>

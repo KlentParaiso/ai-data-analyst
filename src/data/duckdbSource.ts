@@ -1,5 +1,5 @@
 import * as duckdb from '@duckdb/duckdb-wasm';
-import { DataType, type Table } from 'apache-arrow';
+import { DataType, Table, type RecordBatch } from 'apache-arrow';
 import mvpWasm from '@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm?url';
 import mvpWorker from '@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js?url';
 import ehWasm from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
@@ -50,6 +50,32 @@ function toResult(table: Table): QueryResult {
   return { columns, rows, rowCount: table.numRows };
 }
 
+/** Runs a model-written query with a time limit and a row limit, so one bad query cannot hang or crash the page. */
+async function runLimited(conn: duckdb.AsyncDuckDBConnection, sql: string): Promise<QueryResult> {
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; void conn.cancelSent(); }, CONFIG.sqlTimeoutMs);
+  try {
+    const reader = await conn.send(sql, true);
+    const batches: RecordBatch[] = [];
+    let n = 0;
+    for await (const b of reader) {
+      batches.push(b);
+      n += b.numRows;
+      if (n > CONFIG.maxResultRows) break;
+    }
+    if (n > CONFIG.maxResultRows) await conn.cancelSent();
+    if (timedOut) throw new Error('timeout');
+    const r = toResult(batches.length ? new Table(batches) : new Table(reader.schema));
+    if (n <= CONFIG.maxResultRows) return r;
+    return { ...r, rows: r.rows.slice(0, CONFIG.maxResultRows), rowCount: CONFIG.maxResultRows, truncated: true };
+  } catch (e) {
+    if (!timedOut) throw e;
+    throw new Error(`The query took longer than ${Math.round(CONFIG.sqlTimeoutMs / 1000)} s and was stopped. Try a simpler query.`);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const headerOnly = (head: string) => {
   const nl = head.indexOf('\n');
   return nl === -1 || head.slice(nl + 1).trim() === '';
@@ -95,7 +121,7 @@ export async function loadCsv(file: File | { name: string; text: string }): Prom
   return {
     label: `${file.name} · ${rowCount.toLocaleString('en-US')} rows · ${stats.length} columns`,
     describe: async () => schemaText,
-    query: run,
+    query: (sql) => runLimited(conn, sql),
     fullTableCsv: async () => {
       const out = `export_${loads}.csv`;
       await conn.query(`COPY data TO '${out}' (HEADER, DELIMITER ',')`);

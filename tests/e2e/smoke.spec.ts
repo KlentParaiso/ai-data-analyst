@@ -95,3 +95,15 @@ test('poisoned data cannot make the app send anything to another website', async
   await page.waitForTimeout(1500);
   expect(leaks).toEqual([]);
 });
+
+test('if Python cannot be downloaded, the step says so instead of hanging', async ({ page }) => {
+  await page.context().route('https://cdn.jsdelivr.net/**', (route) => route.abort());
+  await fakeModel(page, [
+    toolReply('run_python', { code: 'print(1)' }),
+    toolReply('final_answer', { text: 'Answered without Python.' }),
+  ]);
+  await pickSales(page);
+  await page.getByRole('button', { name: 'Which region grew fastest from 2023 to 2025?' }).click();
+  await expect(page.getByRole('article', { name: 'Python step' })).toContainText('Python could not be loaded', { timeout: 45_000 });
+  await expect(page.getByText('Answered without Python.')).toBeVisible();
+});

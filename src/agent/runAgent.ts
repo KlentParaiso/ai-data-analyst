@@ -45,3 +45,11 @@ export async function runAgent(args: {
   }
   return { answer: null, history, freeCallsLeft }; // only reached when maxCalls < 1
 }
+
+/** Next question's history: the system message plus the last few questions and answers, without the
+ *  earlier tool calls and results, so a long chat never outgrows the request size limit. */
+export function rememberTurn(history: ChatMessage[], question: string, answer: string | null, keepTurns = 6): ChatMessage[] {
+  const [system, ...turns] = history;
+  const next: ChatMessage[] = [...turns, { role: 'user', content: question }, { role: 'assistant', content: answer ?? 'I could not answer that question.' }];
+  return [system, ...next.slice(-keepTurns * 2)];
+}

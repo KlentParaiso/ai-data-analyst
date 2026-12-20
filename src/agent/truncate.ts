@@ -22,7 +22,8 @@ export function cutBytes(s: string, max: number): string {
 
 export function toModelTable(r: QueryResult, maxRows: number): string {
   const shown = Math.min(maxRows, r.rows.length);
-  const head = r.rowCount > shown ? `${r.rowCount} rows, showing first ${shown}` : `${r.rowCount} rows`;
+  const count = r.truncated ? `more than ${r.rowCount} rows (cut off at ${r.rowCount})` : `${r.rowCount} rows`;
+  const head = r.rowCount > shown ? `${count}, showing first ${shown}` : count;
   return cutBytes([head, ...toLines(r.columns, r.rows.slice(0, shown), MAX_CELL)].join('\n'), 8000);
 }
 

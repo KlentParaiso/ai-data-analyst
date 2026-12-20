@@ -23,3 +23,13 @@ test('summarizeSchema quotes odd column names and includes stats', () => {
   const sampleLines = text.split('Sample rows')[1].trim().split('\n').slice(1);
   expect(sampleLines.length).toBe(5 + 1); // header + 5 rows
 });
+
+test('a very wide file with huge cells still gives a small summary', () => {
+  const long = 'x'.repeat(100_000);
+  const cols = Array.from({ length: 1000 }, (_, i) => ({ name: `col_${i}_${'n'.repeat(200)}`, type: 'VARCHAR', nullPct: 0, top: [long, long, long, long, long] }));
+  const row = Object.fromEntries(cols.map((c) => [c.name, long]));
+  const text = summarizeSchema(cols, [row, row, row, row, row], 10);
+  expect(text.length).toBeLessThanOrEqual(40_000);
+  expect(text).toContain('Table data: 10 rows, 1000 columns.');
+  expect(text).toContain('more columns');
+});

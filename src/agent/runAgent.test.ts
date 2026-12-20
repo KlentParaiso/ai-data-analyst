@@ -1,7 +1,7 @@
 import { test, expect, vi } from 'vitest';
-import { runAgent } from './runAgent';
+import { rememberTurn, runAgent } from './runAgent';
 import { buildSystemPrompt } from './systemPrompt';
-import { LimitError, type ChatRequest, type ChatResponse, type ToolCall } from '../llm/types';
+import { LimitError, type ChatMessage, type ChatRequest, type ChatResponse, type ToolCall } from '../llm/types';
 import type { Step, Toolbox } from './tools';
 
 const tc = (name: string, args: object, id = name): ToolCall => ({ id, type: 'function', function: { name, arguments: JSON.stringify(args) } });
@@ -108,4 +108,13 @@ test('system prompt rules', () => {
   expect(p).toContain('table named data');
   expect(p).toMatch(/check/i);
   expect(p).toContain('5 sentences');
+});
+
+test('a long chat only remembers recent questions and answers, so requests stay small', () => {
+  let h: ChatMessage[] = [{ role: 'system', content: 'sys' }];
+  for (let i = 1; i <= 20; i++) h = rememberTurn(h, `question ${i}`, i === 20 ? null : `answer ${i}`);
+  expect(h[0]).toEqual({ role: 'system', content: 'sys' });
+  expect(h).toHaveLength(1 + 12);
+  expect(h[1]).toEqual({ role: 'user', content: 'question 15' });
+  expect(h.at(-1)).toEqual({ role: 'assistant', content: 'I could not answer that question.' });
 });
