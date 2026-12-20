@@ -1,5 +1,5 @@
 import { corsHeaders } from '../_shared/cors.ts';
-import { visitorKey } from '../_shared/visitorKey.ts';
+import { clientIp, visitorKey } from '../_shared/visitorKey.ts';
 
 export type ProxyEnv = {
   GEMINI_API_KEY: string; GEMINI_MODEL: string; ALLOWED_ORIGIN: string; IP_SALT_SECRET: string;
@@ -44,10 +44,7 @@ async function answer(req: Request, deps: ProxyDeps): Promise<Response> {
   try { body = JSON.parse(text); } catch { return json(400, { error: 'invalid JSON' }); }
   if (!body || !Array.isArray(body.messages)) return json(400, { error: 'messages must be an array' });
 
-  // The client can write X-Forwarded-For itself; Cloudflare, in front of Supabase, sets cf-connecting-ip.
-  // Checked live 2026-12-20: a forged cf-connecting-ip is blocked by Cloudflare (error 1000), forged x-real-ip / XFF are ignored.
-  const ip = req.headers.get('cf-connecting-ip') ?? req.headers.get('x-real-ip') ?? (req.headers.get('x-forwarded-for') ?? 'unknown').split(',')[0].trim();
-  const key = await visitorKey(ip, env.IP_SALT_SECRET, deps.today());
+  const key = await visitorKey(clientIp(req), env.IP_SALT_SECRET, deps.today());
   const quota = await deps.takeQuota(key, 'llm', Number(env.VISITOR_DAILY_LIMIT), Number(env.GLOBAL_DAILY_LIMIT));
   if (quota.status !== 'ok') return json(429, { reason: quota.status });
 
