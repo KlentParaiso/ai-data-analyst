@@ -24,7 +24,7 @@ function Choices({ samples, loading, onFile, onSample }: Props) {
         className={`flex min-h-40 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed px-4 py-6 text-center transition-colors focus-within:outline-2 focus-within:outline-accent ${over ? 'border-accent bg-accent-soft' : 'border-faint/60 bg-surface hover:border-accent'}`}
       >
         <span className="text-sm font-medium">Upload a CSV</span>
-        <span className="text-[13px] text-muted">Drop a file here or click to choose · up to 50 MB</span>
+        <span className="text-[13px] text-muted">A spreadsheet saved as .csv. Drop it here or click to choose (up to 50 MB).</span>
         <input type="file" accept=".csv,text/csv" disabled={loading} className="sr-only"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />
       </label>

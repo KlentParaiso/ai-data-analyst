@@ -66,3 +66,12 @@ test('upload validation', async ({ page }) => {
   await expect(page.getByText('The file is empty.')).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(0);
 });
+
+test('how to use and about are linked from the top bar', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('link', { name: 'How to use' }).click();
+  await expect(page.getByRole('heading', { name: 'How to use it' })).toBeInViewport();
+  await page.getByRole('link', { name: 'About' }).click();
+  await expect(page.getByRole('heading', { name: 'About this tool' })).toBeInViewport();
+  await expect(page.getByText('Is my data safe?')).toBeVisible();
+});

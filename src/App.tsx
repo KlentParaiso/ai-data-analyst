@@ -7,24 +7,30 @@ import { AnswerView } from './ui/AnswerView';
 import { LimitBanner } from './ui/LimitBanner';
 import { KeySettings } from './ui/KeySettings';
 import { Footer } from './ui/Footer';
+import { HowToUse } from './ui/HowToUse';
+import { About } from './ui/About';
 
 export default function App() {
   const a = useAnalyst();
   const [keyOpen, setKeyOpen] = useState(false);
   return (
     <div className="min-h-screen">
-      <header className="border-b border-rule bg-surface">
-        <div className="mx-auto flex max-w-[880px] items-center justify-between gap-4 px-5 py-3">
-          <p className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+      <header className="sticky top-0 z-10 border-b border-rule bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex max-w-[880px] items-center justify-between gap-2 px-4 py-3 sm:px-5">
+          <p className="flex items-center gap-2 whitespace-nowrap text-sm font-semibold tracking-tight">
             <span aria-hidden className="inline-flex gap-[3px]">
               <span className="h-3 w-[3px] rounded-sm bg-sql" /><span className="h-3 w-[3px] rounded-sm bg-py" /><span className="h-3 w-[3px] rounded-sm bg-chart" />
             </span>
             AI Data Analyst
           </p>
-          <button type="button" onClick={() => setKeyOpen(true)}
-            className="rounded-md border border-rule px-3 py-1.5 text-[13px] text-muted transition-colors hover:border-accent hover:text-accent">
-            Use my own key
-          </button>
+          <nav aria-label="Main" className="flex items-center gap-1 sm:gap-3">
+            <a href="#how-to-use" className="whitespace-nowrap rounded-md px-1.5 py-1.5 text-[13px] text-muted hover:text-accent sm:px-2">How to use</a>
+            <a href="#about" className="whitespace-nowrap rounded-md px-1.5 py-1.5 text-[13px] text-muted hover:text-accent sm:px-2">About</a>
+            <button type="button" onClick={() => setKeyOpen(true)} aria-label="Use my own key"
+              className="whitespace-nowrap rounded-md border border-rule px-2.5 py-1.5 text-[13px] text-muted transition-colors hover:border-accent hover:text-accent sm:px-3">
+              <span className="sm:hidden">My key</span><span className="hidden sm:inline">Use my own key</span>
+            </button>
+          </nav>
         </div>
       </header>
 
@@ -32,7 +38,7 @@ export default function App() {
         <div className="max-w-2xl">
           <h1 className="text-[32px] font-semibold leading-tight tracking-tight">Ask your data a question.</h1>
           <p className="mt-2 text-[15px] leading-relaxed text-muted">
-            An AI agent plans the analysis, writes SQL and Python, draws the chart and checks the numbers. Every step is shown, and it all runs in your browser.
+            Upload a spreadsheet and ask a question in plain English. An AI assistant works out the answer step by step and shows its work, so you can check it. No coding needed.
           </p>
         </div>
 
@@ -72,6 +78,8 @@ export default function App() {
           </p>
         )}
 
+        <HowToUse />
+        <About />
         <Footer freeCallsLeft={a.freeCallsLeft} />
       </main>
       <KeySettings open={keyOpen} onClose={() => setKeyOpen(false)} />

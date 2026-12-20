@@ -13,7 +13,7 @@ const ErrorText = ({ text }: { text: string }) => (
 );
 
 export function StepCard({ step, n }: { step: Exclude<Step, { kind: 'answer' }>; n: number }) {
-  const title = step.kind === 'chart' ? step.title : step.kind === 'sql' ? 'Query the data' : step.kind === 'python' ? 'Run analysis' : null;
+  const title = step.kind === 'chart' ? step.title : step.kind === 'sql' ? 'Pull out the data' : step.kind === 'python' ? 'Do the math' : null;
   return (
     <li className="relative">
       <RailDot kind={step.kind} />
