@@ -70,9 +70,9 @@ test('own key: Google 429 is an upstream limit', async () => {
 });
 
 test('other errors carry status and a short body', async () => {
-  const llm = createLlmClient({ getUserKey: () => null, fetchFn: async () => new Response('x'.repeat(500), { status: 500 }) });
+  const llm = createLlmClient({ getUserKey: () => null, fetchFn: async () => new Response('x'.repeat(500), { status: 400 }) });
   const err = await llm(req).catch((e) => e);
-  expect(err.message).toContain('500');
+  expect(err.message).toContain('400');
   expect(err.message.length).toBeLessThan(260);
 });
 
@@ -93,4 +93,30 @@ test('a busy wait up to a minute is waited out', async () => {
   const llm = createLlmClient({ getUserKey: () => null, fetchFn, sleep });
   await expect(llm(req)).resolves.toBeTruthy();
   expect(sleep).toHaveBeenCalledWith(55000);
+});
+
+test('no connection: a plain message instead of "Failed to fetch"', async () => {
+  const llm = createLlmClient({ getUserKey: () => null, fetchFn: async () => { throw new TypeError('Failed to fetch'); } });
+  const err = await llm(req).catch((e) => e);
+  expect(err.message).toBe('Could not reach the AI service. Check your internet connection and try again.');
+});
+
+test('own key rejected: tells the visitor to check the key', async () => {
+  for (const status of [400, 401, 403]) {
+    const llm = createLlmClient({ getUserKey: () => 'bad', fetchFn: async () => new Response('API key not valid', { status }) });
+    const err = await llm(req).catch((e) => e);
+    expect(err.message).toBe('Google did not accept your key. Check it under "Use my own key", or remove it to use the free model.');
+  }
+});
+
+test('server trouble: says to try again, with the status', async () => {
+  const llm = createLlmClient({ getUserKey: () => null, fetchFn: async () => new Response('{"error":"service unavailable"}', { status: 502 }) });
+  const err = await llm(req).catch((e) => e);
+  expect(err.message).toBe('The AI service had a problem (502). Try again in a moment.');
+});
+
+test('own key: a 400 that is not about the key keeps the real error', async () => {
+  const llm = createLlmClient({ getUserKey: () => 'k1', fetchFn: async () => new Response('Invalid JSON payload: tools[0]', { status: 400 }) });
+  const err = await llm(req).catch((e) => e);
+  expect(err.message).toContain('Invalid JSON payload');
 });

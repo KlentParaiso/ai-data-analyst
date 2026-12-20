@@ -13,7 +13,7 @@ export function createLlmClient(opts: {
 
   return async ({ messages, tools }) => {
     const userKey = opts.getUserKey();
-    const send = () =>
+    const request = () =>
       userKey
         ? fetchFn(`${CONFIG.geminiBaseUrl}/chat/completions`, {
             method: 'POST',
@@ -25,6 +25,10 @@ export function createLlmClient(opts: {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ messages, tools }),
           });
+    const send = () =>
+      request().catch(() => {
+        throw new Error('Could not reach the AI service. Check your internet connection and try again.');
+      });
 
     let res = await send();
     for (let retried = false; res.status === 429; retried = true) {
@@ -40,6 +44,9 @@ export function createLlmClient(opts: {
     }
     if (!res.ok) {
       const text = (await res.text().catch(() => '')).slice(0, 200);
+      if (userKey && (res.status === 401 || res.status === 403 || (res.status === 400 && /api key/i.test(text))))
+        throw new Error('Google did not accept your key. Check it under "Use my own key", or remove it to use the free model.');
+      if (res.status >= 500) throw new Error(`The AI service had a problem (${res.status}). Try again in a moment.`);
       throw new Error(`AI request failed (${res.status}): ${text}`);
     }
     const data = await res.json();

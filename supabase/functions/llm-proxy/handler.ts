@@ -17,6 +17,16 @@ const UPSTREAM = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/c
 const MAX_BODY = 200 * 1024;
 
 export async function handle(req: Request, deps: ProxyDeps): Promise<Response> {
+  try {
+    return await answer(req, deps);
+  } catch {
+    // Database or Google unreachable: still answer with CORS headers so the browser can show why.
+    const headers = { ...corsHeaders(deps.env.ALLOWED_ORIGIN), 'content-type': 'application/json' };
+    return new Response(JSON.stringify({ error: 'service unavailable' }), { status: 502, headers });
+  }
+}
+
+async function answer(req: Request, deps: ProxyDeps): Promise<Response> {
   const { env } = deps;
   const cors = corsHeaders(env.ALLOWED_ORIGIN);
   const json = (status: number, body: unknown, extra: Record<string, string> = {}) =>
@@ -25,6 +35,7 @@ export async function handle(req: Request, deps: ProxyDeps): Promise<Response> {
   if (req.headers.get('origin') !== env.ALLOWED_ORIGIN) return json(403, { error: 'origin not allowed' });
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (req.method !== 'POST') return json(405, { error: 'POST only' });
+  if (Object.values(env).some((v) => !v)) return json(500, { error: 'proxy is not set up' });
   if (Number(req.headers.get('content-length') ?? 0) > MAX_BODY) return json(413, { error: 'body too large' });
 
   const text = await req.text();

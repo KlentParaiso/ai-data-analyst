@@ -133,3 +133,27 @@ Deno.test('a faked X-Forwarded-For cannot change who the visitor is', async () =
   const expected = await visitorKey('203.0.113.9', 's', '2026-12-20');
   assertEquals(calls.quota.map((q) => q[0]), [expected, expected]);
 });
+
+Deno.test('database down: a 502 the browser can read', async () => {
+  const { deps } = setup({ takeQuota: async () => { throw new Error('connection refused'); } });
+  const res = await handle(post(good), deps);
+  assertEquals(res.status, 502);
+  assertEquals(res.headers.get('access-control-allow-origin'), ORIGIN);
+  assertEquals((await res.json()).error, 'service unavailable');
+});
+
+Deno.test('Google unreachable: a 502 the browser can read', async () => {
+  const { deps } = setup({ fetchUpstream: async () => { throw new TypeError('network'); } });
+  const res = await handle(post(good), deps);
+  assertEquals(res.status, 502);
+  assertEquals(res.headers.get('access-control-allow-origin'), ORIGIN);
+});
+
+Deno.test('a missing setting stops the proxy before any quota or AI call', async () => {
+  const { deps, calls } = setup();
+  deps.env = { ...env, VISITOR_DAILY_LIMIT: '' };
+  const res = await handle(post(good), deps);
+  assertEquals(res.status, 500);
+  assertEquals((await res.json()).error, 'proxy is not set up');
+  assertEquals(calls.quota.length + calls.upstream.length, 0);
+});
