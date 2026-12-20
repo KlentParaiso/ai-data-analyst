@@ -95,7 +95,7 @@ export async function loadCsv(file: File | { name: string; text: string }): Prom
   await db.registerFileBuffer(fileName, bytes);
   const conn = await db.connect();
   try {
-    await conn.query(`CREATE OR REPLACE TABLE data AS SELECT * FROM read_csv_auto('${fileName}', sample_size = -1)`);
+    await conn.query(`CREATE OR REPLACE TABLE data AS SELECT * FROM read_csv_auto('${fileName}', sample_size = -1, null_padding = true)`);
   } catch (e) {
     throw new DataLoadError(`Could not read this CSV: ${(e as Error).message}`);
   }

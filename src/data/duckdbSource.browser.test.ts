@@ -71,3 +71,16 @@ test('a huge result is cut off instead of filling up memory', async () => {
   expect(r.rows.length).toBe(CONFIG.maxResultRows);
   expect(r.truncated).toBe(true);
 }, 60_000);
+
+test('a row with too many or too few fields does not garble the file', async () => {
+  const ragged = await loadCsv({ name: 'r.csv', text: 'id,name\n1,a\n2,b,EXTRA\n3,c\n' });
+  const r = await ragged.query('SELECT id, name FROM data ORDER BY id');
+  expect(r.rows).toEqual([{ id: 1, name: 'a' }, { id: 2, name: 'b' }, { id: 3, name: 'c' }]);
+
+  const messy = await loadCsv({ name: 'm.csv', text: '\uFEFFid,"Name ""nick""",amount,amount,,city\r\n1,"Ann ""A""",10.5,1,x,Zürich\r\n2,"multi\nline",,2,y,東京\r\n3,Bob\r\n4,Cy,7,4,w,Paris,EXTRA\r\n' });
+  const m = await messy.query(`SELECT id, "Name ""nick""" AS n, city FROM data ORDER BY id`);
+  expect(m.rows).toEqual([
+    { id: 1, n: 'Ann "A"', city: 'Zürich' }, { id: 2, n: 'multi\nline', city: '東京' },
+    { id: 3, n: 'Bob', city: null }, { id: 4, n: 'Cy', city: 'Paris' },
+  ]);
+});

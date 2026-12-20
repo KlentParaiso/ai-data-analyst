@@ -10,6 +10,7 @@
     "samples": "tsx scripts/generate-samples.ts",
     "test:unit": "vitest run --project unit",
     "test:browser": "vitest run --project browser",
+    "test:stress": "vitest run --project stress",
     "test:e2e": "playwright test",
     "test:functions": "deno test supabase/functions"
   },
