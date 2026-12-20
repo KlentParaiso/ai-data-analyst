@@ -1,0 +1,77 @@
+import { test, expect, vi } from 'vitest';
+import { createLlmClient } from './llmClient';
+import { LimitError } from './types';
+import { CONFIG } from '../config';
+
+const ok = (headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'hi' } }] }), { status: 200, headers });
+const limited = (reason: string, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify({ reason }), { status: 429, headers });
+const req = { messages: [{ role: 'user' as const, content: 'q' }], tools: [] };
+
+test('uses the proxy without a user key', async () => {
+  const fetchFn = vi.fn(async () => ok({ 'x-free-calls-left': '12' }));
+  const llm = createLlmClient({ getUserKey: () => null, fetchFn });
+  const res = await llm(req);
+  const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+  expect(url).toBe(CONFIG.proxyUrl);
+  expect(Object.keys(JSON.parse(init.body as string)).sort()).toEqual(['messages', 'tools']);
+  expect(new Headers(init.headers).has('Authorization')).toBe(false);
+  expect(res.message.content).toBe('hi');
+  expect(res.freeCallsLeft).toBe(12);
+});
+
+test('goes direct with a user key', async () => {
+  const fetchFn = vi.fn(async () => ok());
+  const llm = createLlmClient({ getUserKey: () => 'k1', fetchFn });
+  const res = await llm(req);
+  const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+  expect(url).toBe(`${CONFIG.geminiBaseUrl}/chat/completions`);
+  expect(new Headers(init.headers).get('Authorization')).toBe('Bearer k1');
+  expect(JSON.parse(init.body as string).model).toBe(CONFIG.model);
+  expect(res.freeCallsLeft).toBeNull();
+});
+
+test('maps proxy 429 to LimitError', async () => {
+  for (const reason of ['visitor', 'global'] as const) {
+    const llm = createLlmClient({ getUserKey: () => null, fetchFn: async () => limited(reason) });
+    const err = await llm(req).catch((e) => e);
+    expect(err).toBeInstanceOf(LimitError);
+    expect(err.reason).toBe(reason);
+  }
+});
+
+test('retries once on a short upstream 429', async () => {
+  const fetchFn = vi.fn()
+    .mockResolvedValueOnce(limited('upstream', { 'retry-after': '5' }))
+    .mockResolvedValueOnce(ok());
+  const sleep = vi.fn(async () => {});
+  const llm = createLlmClient({ getUserKey: () => null, fetchFn, sleep });
+  await expect(llm(req)).resolves.toBeTruthy();
+  expect(sleep).toHaveBeenCalledWith(5000);
+});
+
+test('does not retry a long upstream 429', async () => {
+  const fetchFn = vi.fn(async () => limited('upstream', { 'retry-after': '60' }));
+  const sleep = vi.fn(async () => {});
+  const llm = createLlmClient({ getUserKey: () => null, fetchFn, sleep });
+  const err = await llm(req).catch((e) => e);
+  expect(err).toBeInstanceOf(LimitError);
+  expect(err.reason).toBe('upstream');
+  expect(fetchFn).toHaveBeenCalledTimes(1);
+  expect(sleep).not.toHaveBeenCalled();
+});
+
+test('own key: Google 429 is an upstream limit', async () => {
+  const llm = createLlmClient({ getUserKey: () => 'k1', fetchFn: async () => new Response('quota', { status: 429 }), sleep: async () => {} });
+  const err = await llm(req).catch((e) => e);
+  expect(err).toBeInstanceOf(LimitError);
+  expect(err.reason).toBe('upstream');
+});
+
+test('other errors carry status and a short body', async () => {
+  const llm = createLlmClient({ getUserKey: () => null, fetchFn: async () => new Response('x'.repeat(500), { status: 500 }) });
+  const err = await llm(req).catch((e) => e);
+  expect(err.message).toContain('500');
+  expect(err.message.length).toBeLessThan(260);
+});

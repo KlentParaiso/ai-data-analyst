@@ -5,6 +5,7 @@ import { playwright } from '@vitest/browser-playwright';
 export default defineConfig({
   plugins: [react()],
   test: {
+    env: { VITE_PROXY_URL: 'https://proxy.test/functions/v1/llm-proxy', VITE_GEMINI_MODEL: 'test-model' },
     projects: [
       {
         extends: true,
