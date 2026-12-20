@@ -1,0 +1,68 @@
+import { test, expect, type Page, type Route } from '@playwright/test';
+
+const PROXY = 'https://proxy.test/functions/v1/llm-proxy';
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': 'x-free-calls-left' };
+
+const toolReply = (name: string, args: object) => ({
+  choices: [{ message: { role: 'assistant', content: null,
+    tool_calls: [{ id: `call_${name}`, type: 'function', function: { name, arguments: JSON.stringify(args) } }] } }],
+});
+
+async function fakeModel(page: Page, replies: ({ status: number; body: object } | object)[]) {
+  let n = 0;
+  await page.route(PROXY, async (route: Route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const r = replies[Math.min(n++, replies.length - 1)];
+    const { status, body } = 'status' in r ? (r as { status: number; body: object }) : { status: 200, body: r };
+    await route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json', 'x-free-calls-left': '17' }, body: JSON.stringify(body) });
+  });
+}
+
+async function pickSales(page: Page) {
+  await page.goto('./');
+  await page.getByLabel('Try a sample dataset').selectOption('sales');
+  await expect(page.getByText(/sales\.csv · [\d,]+ rows · 8 columns/)).toBeVisible({ timeout: 60_000 });
+}
+
+test('sample dataset → full agent run', async ({ page }) => {
+  await fakeModel(page, [
+    toolReply('run_sql', { query: 'SELECT region, SUM(revenue) AS revenue FROM data GROUP BY 1' }),
+    toolReply('run_python', { code: 'result = last_result.sort_values("revenue")\nprint(len(result))' }),
+    toolReply('make_chart', { title: 'Revenue by region', spec: { mark: 'bar', encoding: { x: { field: 'region', type: 'nominal' }, y: { field: 'revenue', type: 'quantitative' } } } }),
+    toolReply('final_answer', { text: 'West leads.' }),
+  ]);
+  await pickSales(page);
+  await page.getByRole('button', { name: 'Which region grew fastest from 2023 to 2025?' }).click();
+
+  const sql = page.getByRole('article', { name: 'SQL step' });
+  await expect(sql.getByRole('table')).toBeVisible();
+  await expect(sql).toContainText('West');
+  const py = page.getByRole('article', { name: 'Python step' });
+  await expect(py).toContainText('4', { timeout: 150_000 });
+  const chart = page.getByRole('article', { name: 'Chart step' });
+  await expect(chart.locator('svg').first()).toBeVisible();
+  await expect(page.getByText('West leads.')).toBeVisible();
+  await expect(page.getByText('Free AI calls left today: 17')).toBeVisible();
+  await expect(page.getByText("Free model — don't upload private data.")).toBeVisible();
+});
+
+test('limit mid-question', async ({ page }) => {
+  await fakeModel(page, [
+    toolReply('run_sql', { query: 'SELECT count(*) AS n FROM data' }),
+    { status: 429, body: { reason: 'visitor' } },
+  ]);
+  await pickSales(page);
+  await page.getByLabel('Your question').fill('How many orders?');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(page.getByRole('article', { name: 'SQL step' })).toBeVisible();
+  const banner = page.getByRole('alert');
+  await expect(banner).toContainText("You've used today's free questions.");
+  await expect(banner.getByRole('button', { name: 'Use my own key' })).toBeVisible();
+});
+
+test('upload validation', async ({ page }) => {
+  await page.goto('./');
+  await page.getByLabel('Upload a CSV').setInputFiles({ name: 'empty.csv', mimeType: 'text/csv', buffer: Buffer.from('') });
+  await expect(page.getByText('The file is empty.')).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(0);
+});

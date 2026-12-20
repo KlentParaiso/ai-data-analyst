@@ -1,0 +1,101 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { loadCsv } from './data/duckdbSource';
+import type { DataSource, QueryResult } from './data/types';
+import { createPythonRunner } from './python/pythonRunner';
+import { createLlmClient } from './llm/llmClient';
+import { getUserKey } from './llm/keyStore';
+import { LimitError, type ChatMessage, type LimitReason } from './llm/types';
+import { createToolbox, type Step, type Toolbox } from './agent/tools';
+import { runAgent } from './agent/runAgent';
+import { buildSystemPrompt } from './agent/systemPrompt';
+
+export type Sample = { id: string; file: string; title: string; questions: string[] };
+export type Turn = { question: string; steps: Step[]; answer: string | null; done: boolean };
+
+const BASE = import.meta.env.BASE_URL;
+
+export function useAnalyst() {
+  const llm = useMemo(() => createLlmClient({ getUserKey }), []);
+  const python = useMemo(() => createPythonRunner(), []);
+  useEffect(() => () => python.dispose(), [python]);
+
+  const [samples, setSamples] = useState<Sample[]>([]);
+  const [sampleId, setSampleId] = useState<string | null>(null);
+  const [source, setSource] = useState<DataSource | null>(null);
+  const [preview, setPreview] = useState<QueryResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [limit, setLimit] = useState<LimitReason | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [freeCallsLeft, setFreeCallsLeft] = useState<number | null>(null);
+  const toolbox = useRef<Toolbox | null>(null);
+  const history = useRef<ChatMessage[]>([]);
+
+  useEffect(() => {
+    fetch(`${BASE}samples/samples.json`).then((r) => r.json()).then(setSamples).catch(() => setSamples([]));
+  }, []);
+
+  const useSource = useCallback(async (make: () => Promise<DataSource>, id: string | null) => {
+    setLoading(true);
+    setLoadError(null);
+    setTurns([]);
+    setLimit(null);
+    setError(null);
+    try {
+      const src = await make();
+      setPreview(await src.query('SELECT * FROM data LIMIT 5'));
+      toolbox.current = createToolbox({ source: src, python });
+      history.current = [{ role: 'system', content: buildSystemPrompt(await src.describe()) }];
+      setSource(src);
+      setSampleId(id);
+    } catch (e) {
+      setSource(null);
+      setPreview(null);
+      setLoadError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }, [python]);
+
+  const loadFile = (f: File) => useSource(() => loadCsv(f), null);
+  const loadSample = (id: string) => {
+    const s = samples.find((x) => x.id === id);
+    if (!s) return;
+    return useSource(async () => {
+      const res = await fetch(`${BASE}samples/${s.file}`);
+      return loadCsv({ name: s.file, text: await res.text() });
+    }, id);
+  };
+
+  const ask = async (question: string) => {
+    if (!toolbox.current || busy) return;
+    setBusy(true);
+    setLimit(null);
+    setError(null);
+    const index = turns.length;
+    setTurns((t) => [...t, { question, steps: [], answer: null, done: false }]);
+    const update = (fn: (t: Turn) => Turn) => setTurns((all) => all.map((t, i) => (i === index ? fn(t) : t)));
+    try {
+      const out = await runAgent({
+        question, history: history.current, llm, toolbox: toolbox.current,
+        onStep: (s) => update((t) => ({ ...t, steps: [...t.steps, s] })),
+      });
+      history.current = out.history;
+      if (out.freeCallsLeft !== null) setFreeCallsLeft(out.freeCallsLeft);
+      update((t) => ({ ...t, answer: out.answer, done: true }));
+    } catch (e) {
+      update((t) => ({ ...t, done: true }));
+      if (e instanceof LimitError) {
+        setLimit(e.reason);
+        if (e.reason === 'visitor') setFreeCallsLeft(0);
+      } else setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const suggestions = samples.find((s) => s.id === sampleId)?.questions ?? [];
+  return { samples, source, preview, loading, loadError, loadFile, loadSample, turns, ask, busy, limit, error, freeCallsLeft, suggestions };
+}
