@@ -15,7 +15,7 @@
     "test:functions": "deno test supabase/functions"
   },
   "dependencies": {
-    "@duckdb/duckdb-wasm": "^1.33.1-dev57.0",
+    "@duckdb/duckdb-wasm": "1.33.1-dev57.0",
     "@fontsource-variable/newsreader": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.3.1",

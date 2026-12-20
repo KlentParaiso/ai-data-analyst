@@ -103,7 +103,11 @@ export async function loadCsv(file: File | { name: string; text: string }): Prom
     db = await getDb();
     await db.registerFileBuffer(fileName, bytes.slice()); // a copy: the buffer is handed to the worker
     conn = await db.connect();
-    await conn.query(`CREATE OR REPLACE TABLE upload AS SELECT * FROM read_csv_auto('${fileName}', sample_size = -1, null_padding = true)`);
+    try {
+      await conn.query(`CREATE OR REPLACE TABLE upload AS SELECT * FROM read_csv_auto('${fileName}', sample_size = -1, null_padding = true)`);
+    } finally {
+      await db.dropFile(fileName); // the table holds the data now; free the worker's copy of the file
+    }
     // The AI queries a view, so a DELETE or UPDATE it writes fails instead of changing the user's data.
     await conn.query('CREATE OR REPLACE VIEW data AS SELECT * FROM upload');
   };
@@ -123,7 +127,7 @@ export async function loadCsv(file: File | { name: string; text: string }): Prom
     const type = String(s.column_type);
     const col: ColumnStats = { name, type, nullPct: Number(s.null_percentage ?? 0), min: String(s.min), max: String(s.max) };
     if (type === 'VARCHAR' && stats.length < 40) {
-      const top = await run(`SELECT ${quoteIdent(name)} AS v FROM data WHERE v IS NOT NULL GROUP BY 1 ORDER BY count(*) DESC LIMIT 5`);
+      const top = await run(`SELECT ${quoteIdent(name)} AS v FROM data WHERE ${quoteIdent(name)} IS NOT NULL GROUP BY 1 ORDER BY count(*) DESC LIMIT 5`);
       col.top = top.rows.map((r) => String(r.v));
     }
     stats.push(col);

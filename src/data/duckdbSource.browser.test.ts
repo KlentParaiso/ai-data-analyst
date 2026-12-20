@@ -117,3 +117,15 @@ test('a runaway query that streams with no rows is also stopped', async () => {
   }
   expect((await src.query('SELECT count(*) AS n FROM data')).rows[0].n).toBeGreaterThan(0);
 }, 60_000);
+
+test('a real column named v does not change another column\'s top values', async () => {
+  const src = await loadCsv({ name: 'v.csv', text: 'name,v\nAnn,\nAnn,\nAnn,\nBob,1\n' });
+  expect(await src.describe()).toContain('top values: Ann, Bob');
+});
+
+test('the uploaded file is not kept in memory twice', async () => {
+  await loadCsv({ name: 'one.csv', text: 'a\n1\n' });
+  const src = await loadCsv({ name: 'two.csv', text: 'a\n2\n' });
+  const files = await src.query("SELECT file FROM glob('upload_*.csv')");
+  expect(files.rows).toEqual([]);
+});
