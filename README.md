@@ -1,63 +1,132 @@
 # AI Data Analyst
 
-Upload a spreadsheet, ask a question in plain English, and an AI agent works out the answer: it writes SQL, runs Python, draws a chart, checks its numbers and explains what it found. Every step is shown, so you can check the work.
+**Ask questions about your spreadsheet in plain English. Get an answer, a chart, and every step the AI took to get there.**
 
-**Live:** https://klentparaiso.github.io/ai-data-analyst/
+### ▶ [Try it in your browser](https://klentparaiso.github.io/ai-data-analyst/)
 
-It runs almost entirely in your browser and costs nothing to run.
+Free. No sign-up, nothing to install, no coding needed.
 
-![A real question on the live site: SQL, then Python, then a chart, then the answer](docs/screenshot.png)
+![The app answering "Which region grew fastest from 2023 to 2025?" It shows a table of sales by region, a short calculation, a bar chart, and a written answer saying the West region grew fastest, by 68%.](docs/screenshot.png)
 
-## How it works
+**On this page:** [How to use it](#how-to-use-it) · [Common questions](#common-questions) · [For developers](#for-developers)
 
+## How to use it
+
+1. **Open the [website](https://klentparaiso.github.io/ai-data-analyst/).**
+2. **Pick your data.** Upload a CSV file, or click one of the examples. A CSV is a simple spreadsheet file:
+   - In Excel: File → Save As → CSV.
+   - In Google Sheets: File → Download → CSV.
+3. **Ask a question,** the way you would ask a person.
+4. **Read the answer.** The steps above it show how the AI got there.
+
+Some questions to try with the examples:
+
+- *Which region grew fastest from 2023 to 2025?*
+- *Which city is the rainiest, and by how much?*
+- *Which country brings in the most revenue?*
+
+## Common questions
+
+**Is it really free?**
+Yes. Each visitor gets 30 free AI requests a day. One question uses a few of them, never more than 8. If you run out, come back tomorrow or add your own free Google Gemini key.
+
+**What happens to my file?**
+Your file stays on your computer and is not uploaded. The AI does see parts of it: the column names, some example values, and the results of each step. Google may use what the free AI receives to improve its products, so **please don't use private or personal data**.
+
+**Can it be wrong?**
+Yes. Like any AI, it can misunderstand a question. That is why it shows every step. Check anything important before you rely on it.
+
+**What if it gets stuck?**
+Press **Stop** and ask in a different way. Short questions about one thing work best.
+
+**How big can my file be?**
+Up to 50 MB.
+
+---
+
+## For developers
+
+An AI agent with four tools: `run_sql`, `run_python`, `make_chart` and `final_answer`. The model picks a tool, sees the result, then decides what to do next. It must answer within 8 model calls.
+
+**Built with:** React 19, TypeScript, Vite, Tailwind CSS, DuckDB-WASM, Pyodide, Vega-Lite, Supabase (Postgres and Edge Functions), Google Gemini, Vitest and Playwright.
+
+### How it works
+
+```mermaid
+flowchart TD
+    Q["Your question + a summary of the data"] --> A["Agent loop, in your browser"]
+    A <-->|"asks what to do next"| P["llm-proxy on Supabase<br/>hides the key, daily limits"]
+    P <--> G["Google Gemini"]
+    A <-->|"CSV files"| D["DuckDB and Pyodide, in your browser"]
+    A <-->|"demo database"| S["demo-sql on Supabase<br/>read-only Postgres"]
+    A --> R["Answer, charts and every step"]
 ```
- Your browser                                                  Server
- ┌──────────────────────────────────────────────┐
- │  CSV ──▶ DuckDB (SQL, WebAssembly)            │
- │          Pyodide (Python + pandas, a worker)  │
- │          Vega-Lite (charts)                   │
- │                    ▲                          │
- │                    │ tool calls               │
- │           Agent loop (up to 8 model calls) ───┼──▶ Supabase Edge Function ──▶ Gemini
- │                                               │    (hides the key, daily limits)
- │           …or your own Gemini key ────────────┼──────────────────────────────▶ Gemini
- └──────────────────────────────────────────────┘
-```
 
-1. The model sees your question and a short summary of the table: column names, types, a few sample rows.
-2. It calls tools: `run_sql`, `run_python`, `make_chart` and `final_answer`. Each result goes back to the model, which can look again, re-check or change course.
-3. After at most 8 model calls it must answer. The answer is shown as plain text, with every step above it.
+- **CSV files** are queried in the browser: SQL in DuckDB, Python in Pyodide. No server ever receives the file.
+- **The demo database** is a made-up shop with three linked tables in Postgres. Its SQL runs on the server.
+- **With your own Gemini key,** requests go straight from your browser to Google and skip the proxy.
 
-**Demo database (Postgres).** Besides CSV files, you can pick a demo shop database with three related tables (customers, products, orders) on Supabase. Then `run_sql` goes to a second Edge Function, `demo-sql`, which runs one `SELECT` at a time in a read-only transaction, logged in as a role that can read only those three tables, with a 5 s time limit and 500 rows per result. That role's random password is created inside the database by the migration, so it never appears in code or settings.
+### Security
 
-## How it stays free and safe
+The AI writes code, and a spreadsheet could contain text that tries to trick it. So the code it writes is limited in what it can reach:
 
-- **No paid services.** GitHub Pages hosting, a Supabase free project and a Gemini key from a Google project with no billing account. When a free limit is reached, requests are refused; nothing is charged.
-- **Daily limits** in the proxy: 30 AI calls per visitor and 400 overall, checked in one Postgres function. Visitors are counted by a salted daily hash of their IP, never the IP itself.
-- **Your file stays in your browser.** Only column names, sample rows and step results go to the model.
-- **Prompt-injection hardening.** A malicious cell could try to make the AI send data elsewhere. A Content Security Policy limits the page and its workers to this site, Google's API and the Python package CDN; Python has no network access beyond its own packages; charts cannot load URLs or links; the AI queries a read-only view.
-- **Demo database is read-only three ways:** a read-only transaction, a role with only `SELECT` on the demo tables, and one statement per request. It has its own daily limit: 100 queries per visitor, 2,000 overall.
-- **Limits on runaway work.** SQL stops after 30 s and 100,000 rows, Python after 30 s, charts at 5,000 points.
+- **Network:** a Content Security Policy only allows this site, its Supabase functions, the Gemini API and the Pyodide download server. Python cannot make other web requests, and charts cannot load URLs.
+- **Uploaded data:** the AI queries a read-only view, so it cannot change or delete your rows.
+- **Demo database:** one `SELECT` per request, in a read-only transaction, as a login that can read only the three demo tables.
+- **AI key:** kept as a server secret and never sent to the browser.
+- **Visitor counting:** uses a salted hash that changes every day. IP addresses are not stored.
 
-## Run it locally
+<details>
+<summary>All limits</summary>
+
+| What | Limit |
+|---|---|
+| AI requests | 30 per visitor and 400 in total, per day |
+| Demo database queries | 100 per visitor and 2,000 in total, per day |
+| Uploaded file | 50 MB |
+| SQL on a CSV | 30 seconds, 100,000 rows |
+| SQL on the demo database | 5 seconds, 500 rows |
+| Python | 30 seconds per run |
+| Charts | 5,000 points |
+
+</details>
+
+### Run it locally
+
+You need [Node.js](https://nodejs.org) 24 and a free [Gemini API key](https://aistudio.google.com/apikey).
 
 ```bash
+git clone https://github.com/KlentParaiso/ai-data-analyst.git
+cd ai-data-analyst
 npm install
-npm run samples          # regenerate the sample datasets
-cp .env.example .env.local   # set VITE_PROXY_URL, or leave it empty and use your own key in the app
+cp .env.example .env.local
 npm run dev
 ```
 
-## Tests
+Open the address it prints, click **Use my own key** and paste your key. The free shared AI and the demo database only accept requests from the live website, so to use those locally you need your own Supabase project.
 
-```bash
-npm run test:unit        # logic, UI and the quota SQL (in-memory Postgres)
-npm run test:browser     # DuckDB and Pyodide in a real browser
-npm run test:e2e         # the production build with a fake model, incl. data-leak attempts
-npm run test:functions   # the Supabase proxy (Deno)
-npm run test:stress      # on demand: 45 MB and 1,000-column files
-```
+### Tests
 
-## Built with
+Run `npx playwright install chromium` once first. All of these except the last two also run before every deployment.
 
-React 19, TypeScript, Vite, Tailwind CSS, DuckDB-WASM, Pyodide, Vega-Lite, Supabase (Postgres + Edge Functions), Google Gemini, Vitest and Playwright.
+| Command | What it checks |
+|---|---|
+| `npm run test:unit` | Logic, screens and database rules |
+| `npm run test:browser` | DuckDB and Python in a real browser |
+| `npm run test:e2e` | The finished site with a fake AI, including attempts to leak data |
+| `npm run test:functions` | The two Supabase functions |
+| `npm run test:stress` | Very large files |
+
+### Where things are
+
+| Folder | What is in it |
+|---|---|
+| `src/agent` | The agent loop, its tools and its instructions |
+| `src/data` | CSV and Postgres data sources |
+| `src/python`, `src/chart` | Running Python and drawing charts |
+| `src/ui` | The parts of the page |
+| `supabase` | Database setup and server functions |
+
+---
+
+Made by [KlentParaiso](https://github.com/KlentParaiso) with help from [Claude Code](https://claude.com/claude-code). Found a problem? [Open an issue](https://github.com/KlentParaiso/ai-data-analyst/issues).
