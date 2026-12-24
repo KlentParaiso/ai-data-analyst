@@ -18,9 +18,10 @@ export function TurnView({ turn, n }: { turn: Turn; n: number }) {
   useEffect(() => ref.current!.scrollIntoView(), []);
 
   // Folding the steps pulls the page up, so bring the answer back if the reader had scrolled past it.
+  // Instant: the page gets shorter in the same moment, and the browser then cancels a smooth scroll.
   const answered = !!answer;
   useEffect(() => {
-    if (answered && ref.current!.getBoundingClientRect().top < 0) ref.current!.scrollIntoView();
+    if (answered && ref.current!.getBoundingClientRect().top < 0) ref.current!.scrollIntoView({ behavior: 'instant' });
   }, [answered]);
 
   const list = (
