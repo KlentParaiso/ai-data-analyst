@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { useAnalyst } from './useAnalyst';
 import { DatasetPicker } from './ui/DatasetPicker';
 import { QuestionBox } from './ui/QuestionBox';
-import { StepCard } from './ui/StepCard';
-import { AnswerView } from './ui/AnswerView';
+import { TurnView } from './ui/TurnView';
 import { LimitBanner } from './ui/LimitBanner';
 import { KeySettings } from './ui/KeySettings';
 import { Footer } from './ui/Footer';
@@ -13,6 +12,7 @@ import { About } from './ui/About';
 export default function App() {
   const a = useAnalyst();
   const [keyOpen, setKeyOpen] = useState(false);
+  const last = a.turns.at(-1);
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 bg-surface/80 backdrop-blur-xl backdrop-saturate-150">
@@ -42,29 +42,10 @@ export default function App() {
 
         {a.source && <QuestionBox disabled={a.busy} suggestions={a.suggestions} onAsk={a.ask} onStop={a.stop} />}
 
-        {a.turns.map((t, i) => {
-          let n = 0;
-          return (
-            <section key={i} aria-label={`Question ${i + 1}`} className="space-y-8 pt-6">
-              <h2 className="text-[28px] font-semibold leading-tight tracking-tight sm:text-[32px]">{t.question}</h2>
-              {(t.steps.some((s) => s.kind !== 'answer') || !t.done) && (
-                <ol className="divide-y divide-rule border-y border-rule">
-                  {t.steps.map((s, j) => (s.kind === 'answer' ? null : <StepCard key={j} step={s} n={++n} />))}
-                  {!t.done && (
-                    <li className="py-6" aria-live="polite">
-                      <p className="text-[17px] text-muted motion-safe:animate-pulse">Working on step {n + 1}…</p>
-                    </li>
-                  )}
-                </ol>
-              )}
-              {t.answer && <AnswerView text={t.answer} />}
-              {t.stopped && <p className="text-[17px] text-muted">You stopped this question.</p>}
-              {t.done && !t.answer && !t.stopped && i === a.turns.length - 1 && !a.limit && !a.error && (
-                <p className="text-[17px] text-muted">The agent stopped without an answer. Try asking in a different way.</p>
-              )}
-            </section>
-          );
-        })}
+        {a.turns.map((t, i) => <TurnView key={i} turn={t} n={i + 1} />)}
+        {last?.done && !last.answer && !last.stopped && !a.limit && !a.error && (
+          <p className="text-[17px] text-muted">The agent stopped without an answer. Try asking in a different way.</p>
+        )}
 
         {a.limit && <LimitBanner reason={a.limit} onUseKey={() => setKeyOpen(true)} />}
         {a.error && (

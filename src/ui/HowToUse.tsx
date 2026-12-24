@@ -13,7 +13,7 @@ const STEPS = [
   },
   {
     title: 'Read the answer',
-    text: 'A short answer at the bottom sums up what it found. You can then ask a follow-up question about the same data.',
+    text: 'A short answer at the top sums up what it found. Open "See how it got this" to check the steps, or ask a follow-up question about the same data.',
   },
 ];
 

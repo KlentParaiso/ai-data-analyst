@@ -28,7 +28,17 @@ const Failed = ({ text }: { text: string }) => (
   </div>
 );
 
-export function StepCard({ step, n }: { step: Exclude<Step, { kind: 'answer' }>; n: number }) {
+export const ChartBody = ({ step }: { step: Extract<Step, { kind: 'chart' }> }) => (
+  <>
+    {step.spec && <div className="mt-3"><ChartView spec={step.spec} /></div>}
+    {step.truncated && (
+      <p className="mt-1 text-[13px] text-muted">showing the first {CONFIG.chartMaxPoints.toLocaleString('en-US')} points</p>
+    )}
+    {step.error && <Failed text={step.error} />}
+  </>
+);
+
+export function StepCard({ step, n, shownAbove }: { step: Exclude<Step, { kind: 'answer' }>; n: number; shownAbove?: boolean }) {
   const title = step.kind === 'chart' ? step.title : step.kind === 'sql' ? 'Pull out the data' : step.kind === 'python' ? 'Do the math' : STEP_LABEL[step.kind];
   return (
     <li className="motion-safe:animate-rise py-8">
@@ -55,15 +65,9 @@ export function StepCard({ step, n }: { step: Exclude<Step, { kind: 'answer' }>;
             {step.error && <Failed text={step.error} />}
           </>
         )}
-        {step.kind === 'chart' && (
-          <>
-            {step.spec && <div className="mt-3"><ChartView spec={step.spec} /></div>}
-            {step.truncated && (
-              <p className="mt-1 text-[13px] text-muted">showing the first {CONFIG.chartMaxPoints.toLocaleString('en-US')} points</p>
-            )}
-            {step.error && <Failed text={step.error} />}
-          </>
-        )}
+        {step.kind === 'chart' && (shownAbove
+          ? <p className="mt-1.5 text-[17px] text-muted">This chart is shown in the answer above.</p>
+          : <ChartBody step={step} />)}
       </article>
     </li>
   );
