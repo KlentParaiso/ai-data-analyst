@@ -17,7 +17,7 @@ Free. No sign-up, nothing to install, no coding needed.
    - In Excel: File → Save As → CSV.
    - In Google Sheets: File → Download → CSV.
 3. **Ask a question,** the way you would ask a person.
-4. **Read the answer.** The steps above it show how the AI got there.
+4. **Read the answer.** Click "See how it got this" to check the steps.
 
 Some questions to try with the examples:
 
