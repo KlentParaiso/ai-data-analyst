@@ -5,12 +5,15 @@ import { LimitError, type ToolCall, type ToolDef } from '../llm/types';
 import { prepareSpec } from '../chart/prepareSpec';
 import { cutBytes, parseCsv, toCsv, toModelTable } from './truncate';
 
+export type AnswerParts = { headline: string; keyNumbers?: string; points: string[] };
+
 export type Step =
   | { kind: 'thinking'; text: string }
   | { kind: 'sql'; query: string; result?: QueryResult; error?: string }
   | { kind: 'python'; code: string; output?: string; error?: string }
   | { kind: 'chart'; title: string; spec?: object; truncated?: boolean; error?: string }
-  | { kind: 'answer'; text: string }
+  /** parts is missing when the AI replied with plain text. */
+  | { kind: 'answer'; text: string; parts?: AnswerParts }
   | { kind: 'error'; text: string };
 
 export type ToolOutcome = { forModel: string; step: Step; final?: string };
@@ -28,13 +31,17 @@ const DEFS: ToolDef[] = [
     { code: { type: 'string', description: 'Python code.' } }, ['code']),
   fn('make_chart', 'Draw a chart of last_result. Give a Vega-Lite spec WITHOUT data; the app supplies last_result as the data. Use field names from last_result.',
     { title: { type: 'string' }, spec: { type: 'object', description: 'Vega-Lite spec without a data property.' } }, ['title', 'spec']),
-  fn('final_answer', 'Give the final answer to the user in at most 5 sentences, citing the numbers. Ends the analysis.',
-    { text: { type: 'string' } }, ['text']),
+  fn('final_answer', 'Give the final answer to the user, in plain language with numbers rounded for reading. Ends the analysis.',
+    {
+      headline: { type: 'string', description: 'One sentence that answers the question.' },
+      key_numbers: { type: 'string', description: 'The key numbers in one short line, for example "$799K in 2023 → $1.34M in 2025".' },
+      points: { type: 'array', items: { type: 'string' }, description: 'Up to 3 short points that add to the headline without repeating it.' },
+    }, ['headline']),
 ];
 
 const REQUIRED: Record<string, [string, string][]> = {
   run_sql: [['query', 'string']], run_python: [['code', 'string']],
-  make_chart: [['title', 'string']], final_answer: [['text', 'string']],
+  make_chart: [['title', 'string']], final_answer: [['headline', 'string']],
 };
 
 export function createToolbox(deps: { source: DataSource; python: PythonRunner }): Toolbox {
@@ -96,9 +103,15 @@ export function createToolbox(deps: { source: DataSource; python: PythonRunner }
         return { forModel: `Chart error: ${error}`, step: { kind: 'chart', title: t, error } };
       }
     },
-    async final_answer({ text }) {
-      const t = String(text);
-      return { forModel: 'Done.', step: { kind: 'answer', text: t }, final: t };
+    async final_answer({ headline, key_numbers, points }) {
+      const keyNumbers = typeof key_numbers === 'string' ? key_numbers.trim() : '';
+      const parts: AnswerParts = {
+        headline: String(headline).trim(),
+        ...(keyNumbers && { keyNumbers }),
+        points: (Array.isArray(points) ? points : [points]).filter((p) => typeof p === 'string' && p.trim()).map((p) => p.trim()).slice(0, 3),
+      };
+      const text = [parts.headline, keyNumbers, ...parts.points.map((p) => `• ${p}`)].filter(Boolean).join('\n');
+      return { forModel: 'Done.', step: { kind: 'answer', text, parts }, final: text };
     },
   };
 

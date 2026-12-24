@@ -107,7 +107,9 @@ test('system prompt rules', () => {
   expect(p).toContain('SCHEMA-TEXT');
   expect(p).toContain('table named data');
   expect(p).toMatch(/check/i);
-  expect(p).toContain('5 sentences');
+  expect(p).toContain('headline');
+  expect(p).not.toContain('percentages are between 0 and 100');
+  expect(p).toMatch(/do not run a query again/i);
 });
 
 test('a long chat only remembers recent questions and answers, so requests stay small', () => {

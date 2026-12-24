@@ -77,10 +77,19 @@ test('make_chart with an invalid spec fails clearly', async () => {
   expect(out.forModel).toContain('Invalid chart spec');
 });
 
-test('final_answer ends', async () => {
-  const out = await fakes().toolbox.execute(call('final_answer', { text: 'West leads.' }));
-  expect(out.final).toBe('West leads.');
-  expect(out.step).toEqual({ kind: 'answer', text: 'West leads.' });
+test('final_answer gives parts for the page and one text for follow-ups', async () => {
+  const parts = { headline: 'West grew fastest: up 68%', keyNumbers: '$799K → $1.34M', points: ['North grew 19%', 'East fell 5%'] };
+  const out = await fakes().toolbox.execute(call('final_answer', { headline: parts.headline, key_numbers: parts.keyNumbers, points: parts.points }));
+  const text = 'West grew fastest: up 68%\n$799K → $1.34M\n• North grew 19%\n• East fell 5%';
+  expect(out.final).toBe(text);
+  expect(out.step).toEqual({ kind: 'answer', text, parts });
+});
+
+test('final_answer keeps what is usable when parts are badly shaped', async () => {
+  const run = async (a: object) => (await fakes().toolbox.execute(call('final_answer', a))).step;
+  expect(await run({ headline: 'H', key_numbers: 5, points: 'one point' })).toEqual({ kind: 'answer', text: 'H\n• one point', parts: { headline: 'H', points: ['one point'] } });
+  expect(await run({ headline: 'H', points: ['a', ' ', 3, 'b', 'c', 'd'] })).toMatchObject({ parts: { points: ['a', 'b', 'c'] } });
+  expect(await run({ headline: 'H' })).toEqual({ kind: 'answer', text: 'H', parts: { headline: 'H', points: [] } });
 });
 
 test('bad arguments and unknown tools', async () => {
