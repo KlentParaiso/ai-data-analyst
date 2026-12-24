@@ -28,7 +28,7 @@ Some questions to try with the examples:
 ## Common questions
 
 **Is it really free?**
-Yes. Each visitor gets 30 free AI requests a day. One question uses a few of them, never more than 8. If you run out, come back tomorrow or add your own free Google Gemini key.
+Yes. Each visitor gets 30 free AI requests a day. One question uses a few of them, never more than 8 unless the AI is busy and the site has to try again. If you run out, come back tomorrow or add your own free Google Gemini key.
 
 **What happens to my file?**
 Your file stays on your computer and is not uploaded. The AI does see parts of it: the column names, some example values, and the results of each step. Google may use what the free AI receives to improve its products, so **please don't use private or personal data**.
