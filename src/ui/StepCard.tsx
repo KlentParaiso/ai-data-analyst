@@ -18,6 +18,16 @@ const ErrorText = ({ text }: { text: string }) => (
   <pre className="mt-3 whitespace-pre-wrap rounded-2xl bg-red-50 px-5 py-4 font-mono text-[13px] text-danger">{text}</pre>
 );
 
+const Failed = ({ text }: { text: string }) => (
+  <div className="mt-3">
+    <p className="text-[17px] text-muted">This step did not work.</p>
+    <details>
+      <summary className="w-fit py-1 text-[15px] text-accent-hover hover:underline">Show the error</summary>
+      <ErrorText text={text} />
+    </details>
+  </div>
+);
+
 export function StepCard({ step, n }: { step: Exclude<Step, { kind: 'answer' }>; n: number }) {
   const title = step.kind === 'chart' ? step.title : step.kind === 'sql' ? 'Pull out the data' : step.kind === 'python' ? 'Do the math' : STEP_LABEL[step.kind];
   return (
@@ -33,7 +43,7 @@ export function StepCard({ step, n }: { step: Exclude<Step, { kind: 'answer' }>;
           <>
             <Code code={step.query} />
             {step.result && <div className="mt-3"><ResultTable result={step.result} maxRows={CONFIG.rowsInPreview} /></div>}
-            {step.error && <ErrorText text={step.error} />}
+            {step.error && <Failed text={step.error} />}
           </>
         )}
         {step.kind === 'python' && (
@@ -42,7 +52,7 @@ export function StepCard({ step, n }: { step: Exclude<Step, { kind: 'answer' }>;
             {step.output && (
               <pre className="mt-3 max-h-64 overflow-auto rounded-2xl bg-wash px-5 py-4 font-mono text-[13px] text-ink">{step.output}</pre>
             )}
-            {step.error && <ErrorText text={step.error} />}
+            {step.error && <Failed text={step.error} />}
           </>
         )}
         {step.kind === 'chart' && (
@@ -51,7 +61,7 @@ export function StepCard({ step, n }: { step: Exclude<Step, { kind: 'answer' }>;
             {step.truncated && (
               <p className="mt-1 text-[13px] text-muted">showing the first {CONFIG.chartMaxPoints.toLocaleString('en-US')} points</p>
             )}
-            {step.error && <ErrorText text={step.error} />}
+            {step.error && <Failed text={step.error} />}
           </>
         )}
       </article>

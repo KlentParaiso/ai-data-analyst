@@ -114,6 +114,7 @@ test('if Python cannot be downloaded, the step says so instead of hanging', asyn
   await pickSales(page);
   await page.getByRole('button', { name: 'Which region grew fastest from 2023 to 2025?' }).click();
   await expect(page.getByRole('article', { name: 'Python step' })).toContainText('Python could not be loaded', { timeout: 45_000 });
+  await expect(page.getByText('This step did not work.')).toBeVisible();
   await expect(page.getByText('Answered without Python.')).toBeVisible();
 });
 

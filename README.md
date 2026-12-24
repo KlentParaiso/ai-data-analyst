@@ -6,7 +6,7 @@
 
 Free. No sign-up, nothing to install, no coding needed.
 
-![The app answering "Which region grew fastest from 2023 to 2025?" It shows a table of sales by region, a short calculation, a bar chart, and a written answer saying the West region grew fastest, by 68%.](docs/screenshot.png)
+![The app answering "Which city is the rainiest, and by how much?" It shows a table of rainfall by city, a bar chart, and a written answer saying Seattle is the rainiest, with 923 mm more rain than Miami.](docs/screenshot.png)
 
 **On this page:** [How to use it](#how-to-use-it) · [Common questions](#common-questions) · [For developers](#for-developers)
 
