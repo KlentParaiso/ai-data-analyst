@@ -128,6 +128,7 @@ test('abort ends a model call that is still waiting', async () => {
   await Promise.resolve();
   ctrl.abort();
   expect((await run).name).toBe('AbortError');
+  expect(llm).toHaveBeenCalledWith(expect.anything(), ctrl.signal); // so the client stops retrying too
 });
 
 test('system prompt for the Postgres demo database', () => {

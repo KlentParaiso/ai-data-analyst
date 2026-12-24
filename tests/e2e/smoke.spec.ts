@@ -175,6 +175,19 @@ test('a long column name in the answer does not stretch the page on a phone', as
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 });
 
+test('an AI that is busy for a moment does not end the question', async ({ page }) => {
+  await fakeModel(page, [
+    toolReply('run_sql', { query: 'SELECT count(*) AS n FROM data' }),
+    { status: 503, body: {} },
+    toolReply('final_answer', { headline: 'West leads.' }),
+  ]);
+  await pickSales(page);
+  await page.getByRole('button', { name: 'Which region grew fastest from 2023 to 2025?' }).click();
+  await expect(page.getByRole('heading', { name: 'West leads.' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('See how it got this (1 step)')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('a plain text answer is still shown', async ({ page }) => {
   await fakeModel(page, [{ choices: [{ message: { role: 'assistant', content: 'It is 4.' } }] }]);
   await pickSales(page);

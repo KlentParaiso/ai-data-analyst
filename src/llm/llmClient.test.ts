@@ -109,10 +109,32 @@ test('own key rejected: tells the visitor to check the key', async () => {
   }
 });
 
-test('server trouble: says to try again, with the status', async () => {
-  const llm = createLlmClient({ getUserKey: () => null, fetchFn: async () => new Response('{"error":"service unavailable"}', { status: 502 }) });
+test('AI too busy (503): waits and tries again, up to two times', async () => {
+  const busy = () => new Response('{}', { status: 503 });
+  const fetchFn = vi.fn().mockResolvedValueOnce(busy()).mockResolvedValueOnce(busy()).mockResolvedValueOnce(ok());
+  const sleep = vi.fn(async () => {});
+  const llm = createLlmClient({ getUserKey: () => null, fetchFn, sleep });
+  expect((await llm(req)).message.content).toBe('hi');
+  expect(sleep.mock.calls).toEqual([[3000], [10_000]]);
+});
+
+test('server trouble that lasts: gives up after two more tries and says so, with the status', async () => {
+  const fetchFn = vi.fn(async () => new Response('{"error":"service unavailable"}', { status: 502 }));
+  const llm = createLlmClient({ getUserKey: () => null, fetchFn, sleep: async () => {} });
   const err = await llm(req).catch((e) => e);
   expect(err.message).toBe('The AI service had a problem (502). Try again in a moment.');
+  expect(fetchFn).toHaveBeenCalledTimes(3);
+});
+
+test('Stop during a wait: no more requests, so nothing more comes off the daily allowance', async () => {
+  for (const reply of [() => new Response('{}', { status: 503 }), () => limited('upstream', { 'retry-after': '5' })]) {
+    const ctrl = new AbortController();
+    const fetchFn = vi.fn(async () => reply());
+    const llm = createLlmClient({ getUserKey: () => null, fetchFn, sleep: async () => ctrl.abort() });
+    const err = await llm(req, ctrl.signal).catch((e) => e);
+    expect(err.name).toBe('AbortError');
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  }
 });
 
 test('own key: a 400 that is not about the key keeps the real error', async () => {

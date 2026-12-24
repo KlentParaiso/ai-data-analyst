@@ -32,7 +32,7 @@ export async function runAgent(args: {
     args.signal?.throwIfAborted();
     const lastCall = call === maxCalls;
     if (lastCall) history.push({ role: 'user', content: FORCE_ANSWER });
-    const res = await untilStopped(args.llm(lastCall ? { messages: history } : { messages: history, tools: args.toolbox.defs }));
+    const res = await untilStopped(args.llm(lastCall ? { messages: history } : { messages: history, tools: args.toolbox.defs }, args.signal));
     freeCallsLeft = res.freeCallsLeft ?? freeCallsLeft;
     const msg = res.message;
     history.push(msg);

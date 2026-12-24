@@ -2,6 +2,8 @@ import { CONFIG } from '../config';
 import { LimitError, type AssistantMessage, type LimitReason, type LlmClient } from './types';
 
 const MAX_RETRY_WAIT_S = 60;
+/** Google's free AI is sometimes too busy (503) for a moment: wait this long before each new try. */
+const BUSY_WAITS_MS = [3000, 10_000];
 
 export function createLlmClient(opts: {
   getUserKey: () => string | null;
@@ -11,7 +13,7 @@ export function createLlmClient(opts: {
   const fetchFn = opts.fetchFn ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
 
-  return async ({ messages, tools }) => {
+  return async ({ messages, tools }, signal) => {
     const userKey = opts.getUserKey();
     const request = () =>
       userKey
@@ -25,10 +27,21 @@ export function createLlmClient(opts: {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ messages, tools }),
           });
-    const send = () =>
-      request().catch(() => {
+    // Every try comes off the visitor's daily allowance, so make none after they press Stop.
+    const pause = async (ms: number) => {
+      await sleep(ms);
+      signal?.throwIfAborted();
+    };
+    const busyWaits = [...BUSY_WAITS_MS];
+    const send = async (): Promise<Response> => {
+      const res = await request().catch(() => {
         throw new Error('Could not reach the AI service. Check your internet connection and try again.');
       });
+      const wait = res.status >= 500 && busyWaits.shift();
+      if (!wait) return res;
+      await pause(wait);
+      return send();
+    };
 
     let res = await send();
     for (let retried = false; res.status === 429; retried = true) {
@@ -39,7 +52,7 @@ export function createLlmClient(opts: {
       const delay = /"retryDelay"\s*:\s*"([\d.]+)s"/.exec(text)?.[1];
       const wait = Math.ceil(Number(res.headers.get('retry-after') ?? delay));
       if (reason !== 'upstream' || retried || !(wait > 0 && wait <= MAX_RETRY_WAIT_S)) throw new LimitError(reason);
-      await sleep(wait * 1000);
+      await pause(wait * 1000);
       res = await send();
     }
     if (!res.ok) {
