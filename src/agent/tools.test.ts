@@ -90,6 +90,11 @@ test('final_answer keeps what is usable when parts are badly shaped', async () =
   expect(await run({ headline: 'H', key_numbers: 5, points: 'one point' })).toEqual({ kind: 'answer', text: 'H\n• one point', parts: { headline: 'H', points: ['one point'] } });
   expect(await run({ headline: 'H', points: ['a', ' ', 3, 'b', 'c', 'd'] })).toMatchObject({ parts: { points: ['a', 'b', 'c'] } });
   expect(await run({ headline: 'H' })).toEqual({ kind: 'answer', text: 'H', parts: { headline: 'H', points: [] } });
+  expect(await run({ headline: 'H', key_numbers: ['$799K in 2023', '$1.34M in 2025'] })).toMatchObject({ parts: { keyNumbers: '$799K in 2023 · $1.34M in 2025' } });
+  expect(await run({ headline: 'H', points: '- North grew 19%\n- South grew 7%' })).toMatchObject({ parts: { points: ['North grew 19%', 'South grew 7%'] } });
+  expect(await run({ headline: 'H', points: '["North grew 19%","South grew 7%"]' })).toMatchObject({ parts: { points: ['North grew 19%', 'South grew 7%'] } });
+  expect(await run({ headline: 'H', points: ['• North grew 19%', '-5% in East'] })).toMatchObject({ parts: { points: ['North grew 19%', '-5% in East'] } });
+  expect(await run({ headline: ' ', points: ['a'] })).toEqual({ kind: 'answer', text: '• a' }); // no empty heading
 });
 
 test('bad arguments and unknown tools', async () => {

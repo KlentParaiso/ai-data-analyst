@@ -150,6 +150,31 @@ test('the answer is on screen when the steps fold', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'West leads.' })).toBeInViewport();
 });
 
+test('the answer is on screen without scrolling, also for a follow-up', async ({ page }) => {
+  const sent: string[] = [];
+  page.on('request', (r) => { if (r.url() === PROXY && r.method() === 'POST') sent.push(r.postData()!); });
+  await fakeModel(page, [
+    toolReply('final_answer', { headline: 'West leads.', key_numbers: '$1.34M', points: ['East is last.'] }),
+    toolReply('final_answer', { headline: 'East fell.' }),
+  ]);
+  await pickSales(page);
+  await page.getByRole('button', { name: 'Which region grew fastest from 2023 to 2025?' }).click();
+  await expect(page.getByRole('heading', { name: 'West leads.' })).toBeInViewport({ ratio: 1 });
+  await page.getByLabel('Your question').fill('And the worst?');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'East fell.' })).toBeInViewport({ ratio: 1 });
+  expect(sent[1]).toContain(JSON.stringify('West leads.\n$1.34M\n• East is last.')); // the follow-up carries the whole answer
+});
+
+test('a long column name in the answer does not stretch the page on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await fakeModel(page, [toolReply('final_answer', { headline: 'There is no column average_monthly_recurring_revenue_by_region.' })]);
+  await pickSales(page);
+  await page.getByRole('button', { name: 'Which region grew fastest from 2023 to 2025?' }).click();
+  await expect(page.getByRole('region', { name: 'Answer' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+});
+
 test('a plain text answer is still shown', async ({ page }) => {
   await fakeModel(page, [{ choices: [{ message: { role: 'assistant', content: 'It is 4.' } }] }]);
   await pickSales(page);

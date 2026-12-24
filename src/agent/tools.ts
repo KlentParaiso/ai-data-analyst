@@ -44,6 +44,17 @@ const REQUIRED: Record<string, [string, string][]> = {
   make_chart: [['title', 'string']], final_answer: [['headline', 'string']],
 };
 
+/** Models send a list as an array, as JSON text or as lines with bullets; all become clean lines of text. */
+function toLines(v: unknown): string[] {
+  let list = v;
+  if (typeof v === 'string') {
+    try { list = JSON.parse(v); } catch { /* ordinary text */ }
+    if (!Array.isArray(list)) list = v.split('\n');
+  }
+  if (!Array.isArray(list)) return [];
+  return list.filter((x) => typeof x === 'string').map((x) => x.replace(/^\s*[-•*]\s+/, '').trim()).filter(Boolean);
+}
+
 export function createToolbox(deps: { source: DataSource; python: PythonRunner }): Toolbox {
   let lastResult: QueryResult | null = null;
   let dfCsv: Promise<string | null> | null = null;
@@ -104,14 +115,14 @@ export function createToolbox(deps: { source: DataSource; python: PythonRunner }
       }
     },
     async final_answer({ headline, key_numbers, points }) {
-      const keyNumbers = typeof key_numbers === 'string' ? key_numbers.trim() : '';
+      const keyNumbers = toLines(key_numbers).join(' · ');
       const parts: AnswerParts = {
         headline: String(headline).trim(),
         ...(keyNumbers && { keyNumbers }),
-        points: (Array.isArray(points) ? points : [points]).filter((p) => typeof p === 'string' && p.trim()).map((p) => p.trim()).slice(0, 3),
+        points: toLines(points).slice(0, 3),
       };
       const text = [parts.headline, keyNumbers, ...parts.points.map((p) => `• ${p}`)].filter(Boolean).join('\n');
-      return { forModel: 'Done.', step: { kind: 'answer', text, parts }, final: text };
+      return { forModel: 'Done.', step: { kind: 'answer', text, ...(parts.headline && { parts }) }, final: text };
     },
   };
 

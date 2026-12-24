@@ -6,7 +6,7 @@ type Props = { step: Extract<Step, { kind: 'answer' }>; chart?: Extract<Step, { 
 /** Model text is rendered as plain text only — never as HTML. */
 export function AnswerView({ step: { text, parts }, chart }: Props) {
   return (
-    <section aria-label="Answer" className="motion-safe:animate-rise rounded-3xl bg-wash px-6 py-7 sm:px-10 sm:py-10">
+    <section aria-label="Answer" className="motion-safe:animate-rise rounded-3xl bg-wash px-6 py-7 wrap-anywhere sm:px-10 sm:py-10">
       {parts ? (
         <h3 className="text-[28px] font-semibold leading-[1.12] tracking-[-0.02em] sm:text-[40px]">{parts.headline}</h3>
       ) : (

@@ -45,7 +45,13 @@ export async function runAgent(args: {
     if (msg.content?.trim()) args.onStep({ kind: 'thinking', text: msg.content.trim() });
 
     let final: string | undefined;
+    const stillWorking = msg.tool_calls.some((tc) => tc.function.name === 'run_sql' || tc.function.name === 'run_python');
     for (const tc of msg.tool_calls) {
+      // An answer sent along with a query was written before its result was known, so it is a guess.
+      if (stillWorking && tc.function.name === 'final_answer') {
+        history.push({ role: 'tool', tool_call_id: tc.id, content: 'Not shown yet: read the results first, then call final_answer.' });
+        continue;
+      }
       const out = await untilStopped(args.toolbox.execute(tc));
       history.push({ role: 'tool', tool_call_id: tc.id, content: out.forModel });
       args.onStep(out.step);

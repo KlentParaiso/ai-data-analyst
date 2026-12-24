@@ -14,6 +14,9 @@ export function TurnView({ turn, n }: { turn: Turn; n: number }) {
   const steps = turn.steps.filter((s): s is WorkStep => s.kind !== 'answer');
   const chart = answer && steps.filter((s) => s.kind === 'chart' && s.spec).at(-1) as Extract<Step, { kind: 'chart' }> | undefined;
 
+  // A new question starts below the question box, often off screen.
+  useEffect(() => ref.current!.scrollIntoView(), []);
+
   // Folding the steps pulls the page up, so bring the answer back if the reader had scrolled past it.
   const answered = !!answer;
   useEffect(() => {

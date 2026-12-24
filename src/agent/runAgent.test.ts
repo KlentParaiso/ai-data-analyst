@@ -138,3 +138,15 @@ test('system prompt for the Postgres demo database', () => {
   expect(p).toContain('df is not available');
   expect(p).not.toContain('table named data');
 });
+
+test('an answer sent together with its query waits until the AI has read the result', async () => {
+  const { llm, requests } = scripted([
+    reply(null, [tc('run_sql', { query: 'q' }), tc('final_answer', { text: 'a guess' })]),
+    reply(null, [tc('make_chart', { title: 't', spec: {} }), tc('final_answer', { text: 'West' })]), // a chart alongside is fine
+  ]);
+  const steps: Step[] = [];
+  const out = await runAgent({ question: 'Q', history: base, llm, toolbox, onStep: (s) => steps.push(s) });
+  expect(out.answer).toBe('West');
+  expect(steps.map((s) => s.kind)).toEqual(['sql', 'chart', 'answer']);
+  expect(requests[1].messages.at(-1)).toMatchObject({ role: 'tool', tool_call_id: 'final_answer', content: expect.stringMatching(/read .*results/i) });
+});
