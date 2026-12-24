@@ -26,20 +26,20 @@ const TIPS = [
 
 export function HowToUse() {
   return (
-    <section id="how-to-use" aria-labelledby="how-title" className="scroll-mt-20 border-t border-rule pt-8">
-      <h2 id="how-title" className="text-2xl font-semibold tracking-tight">How to use it</h2>
-      <p className="mt-1.5 text-[15px] text-muted">No coding needed. It takes about a minute.</p>
-      <ol className="mt-5 grid gap-3 sm:grid-cols-2">
+    <section id="how-to-use" aria-labelledby="how-title" className="scroll-mt-12 pt-20">
+      <h2 id="how-title" className="text-[32px] font-semibold tracking-tight sm:text-[40px]">How to use it</h2>
+      <p className="mt-2 text-[17px] text-muted sm:text-[21px]">No coding needed. It takes about a minute.</p>
+      <ol className="mt-10 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map((s, i) => (
-          <li key={s.title} className="rounded-lg border border-rule bg-surface p-4">
-            <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-accent">Step {i + 1}</p>
-            <h3 className="mt-1 text-[15px] font-semibold">{s.title}</h3>
+          <li key={s.title}>
+            <p className="text-[28px] font-semibold text-accent">{i + 1}</p>
+            <h3 className="mt-2 text-[19px] font-semibold tracking-tight">{s.title}</h3>
             <p className="mt-1 text-[15px] leading-relaxed text-muted">{s.text}</p>
           </li>
         ))}
       </ol>
-      <h3 className="mt-6 text-[15px] font-semibold">Tips for good answers</h3>
-      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed text-muted marker:text-faint">
+      <h3 className="mt-12 text-[19px] font-semibold tracking-tight">Tips for good answers</h3>
+      <ul className="mt-3 list-disc space-y-2 pl-5 text-[15px] leading-relaxed text-muted">
         {TIPS.map((t) => <li key={t}>{t}</li>)}
       </ul>
     </section>

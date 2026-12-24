@@ -2,21 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import embed from 'vega-embed';
 import { shortChartError } from './prepareSpec';
 
-// Matches the page: IBM Plex, quiet axes, the page's palette.
+// Matches the page: its font, quiet axes, blue first.
 const THEME = {
-  font: 'IBM Plex Sans, sans-serif',
+  font: '-apple-system, BlinkMacSystemFont, "Inter Variable", system-ui, sans-serif',
   background: 'transparent',
   view: { stroke: null },
   axis: {
-    labelColor: '#5a6170', titleColor: '#14171f', titleFontWeight: 500, labelFontSize: 11, titleFontSize: 12,
-    gridColor: '#e2e5ea', domainColor: '#c9ced6', tickColor: '#c9ced6',
+    labelColor: '#6e6e73', titleColor: '#1d1d1f', titleFontWeight: 500, labelFontSize: 12, titleFontSize: 12,
+    gridColor: '#ebebed', domainColor: '#d2d2d7', tickColor: '#d2d2d7',
   },
   axisX: { labelAngle: 0, labelLimit: 120 },
-  bar: { cornerRadiusTopLeft: 2, cornerRadiusTopRight: 2 },
-  legend: { labelColor: '#5a6170', titleColor: '#14171f', labelFontSize: 11, titleFontWeight: 500 },
-  title: { color: '#14171f', fontWeight: 500, fontSize: 13, anchor: 'start' },
-  mark: { color: '#1e3a8a' },
-  range: { category: ['#1e3a8a', '#23775a', '#9a6412', '#2457c5', '#8a3b6e', '#4b5563', '#5b8c2a', '#b04a2f'] },
+  bar: { cornerRadiusTopLeft: 4, cornerRadiusTopRight: 4 },
+  legend: { labelColor: '#6e6e73', titleColor: '#1d1d1f', labelFontSize: 12, titleFontWeight: 500 },
+  title: { color: '#1d1d1f', fontWeight: 500, fontSize: 13, anchor: 'start' },
+  mark: { color: '#0071e3' },
+  range: { category: ['#0071e3', '#d9730d', '#1a8a5a', '#a2439b', '#86868b', '#a67c00', '#1c8db0', '#c4201a'] },
 };
 
 export function ChartView({ spec }: { spec: object }) {

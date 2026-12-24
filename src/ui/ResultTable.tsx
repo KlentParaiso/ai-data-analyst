@@ -13,30 +13,30 @@ export function ResultTable({ result, maxRows }: { result: QueryResult; maxRows:
   const numeric = new Set(result.columns.filter((c) => typeof rows.find((r) => r[c] !== null)?.[c] === 'number'));
   return (
     <div>
-      <div className="overflow-x-auto rounded-md border border-rule">
-        <table className="min-w-full text-left text-[13px]">
-          <thead className="bg-wash">
+      <div className="overflow-x-auto">
+        <table className="min-w-full text-left text-[15px]">
+          <thead className="border-b border-rule">
             <tr>
               {result.columns.map((c) => (
                 <th key={c} scope="col"
-                  className={`whitespace-nowrap px-3 py-2 font-mono text-[11px] font-medium uppercase tracking-wide text-muted ${numeric.has(c) ? 'text-right' : ''}`}>
+                  className={`whitespace-nowrap py-2.5 pr-6 text-[13px] font-medium text-muted last:pr-0 ${numeric.has(c) ? 'text-right' : ''}`}>
                   {c}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-rule">
+          <tbody className="divide-y divide-rule/60">
             {rows.map((r, i) => (
               <tr key={i}>
                 {result.columns.map((c) => (
-                  <td key={c} className={`whitespace-nowrap px-3 py-1.5 ${numeric.has(c) ? 'text-right tabular-nums' : ''}`}>{show(r[c])}</td>
+                  <td key={c} className={`whitespace-nowrap py-2.5 pr-6 last:pr-0 ${numeric.has(c) ? 'text-right tabular-nums' : ''}`}>{show(r[c])}</td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="mt-1.5 font-mono text-[11px] text-faint">
+      <p className="mt-2 text-[13px] text-muted">
         {result.rowCount.toLocaleString('en-US')}{result.truncated ? '+' : ''} {result.rowCount === 1 ? 'row' : 'rows'}
         {result.rowCount > rows.length ? ` · showing first ${rows.length}` : ''}
       </p>

@@ -8,31 +8,30 @@ export function QuestionBox(props: { disabled: boolean; suggestions: string[]; o
     setQ('');
   };
   return (
-    <section aria-label="Question" className="space-y-3">
-      <form className="flex rounded-lg border border-rule bg-surface p-1.5 shadow-sm focus-within:border-accent"
+    <section aria-label="Question" className="space-y-4">
+      <form className="flex rounded-full border border-[#86868b] bg-surface p-1.5 transition-shadow focus-within:border-accent focus-within:ring-3 focus-within:ring-accent/25"
         onSubmit={(e) => { e.preventDefault(); submit(q); }}>
         <input
           aria-label="Your question"
           placeholder="Ask a question about this data"
-          className="min-w-0 flex-1 bg-transparent px-3 py-2 text-[15px] outline-none placeholder:text-faint"
+          className="min-w-0 flex-1 bg-transparent px-5 py-2.5 text-[17px] outline-none placeholder:text-muted"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           disabled={props.disabled}
         />
         {props.disabled && props.onStop ? (
           <button type="button" onClick={props.onStop}
-            className="rounded-md border border-rule bg-surface px-5 py-2 text-sm font-medium text-ink transition-colors hover:border-danger hover:text-danger">Stop</button>
+            className="rounded-full bg-wash px-6 text-[17px] text-ink transition-colors hover:bg-wash-hover">Stop</button>
         ) : (
           <button type="submit" disabled={props.disabled || !q.trim()}
-            className="rounded-md bg-accent px-5 py-2 text-sm font-medium text-white transition-opacity disabled:opacity-35">Ask</button>
+            className="rounded-full bg-accent px-6 text-[17px] text-white transition-colors hover:bg-accent-hover disabled:bg-wash disabled:text-muted">Ask</button>
         )}
       </form>
       {props.suggestions.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[11px] uppercase tracking-wider text-faint">Try</span>
+        <div className="flex flex-wrap gap-2">
           {props.suggestions.map((s) => (
             <button key={s} type="button" disabled={props.disabled} onClick={() => submit(s)}
-              className="rounded-md border border-rule bg-surface px-3 py-1.5 text-[13px] text-ink transition-colors hover:border-accent hover:text-accent disabled:opacity-40">
+              className="rounded-3xl bg-wash px-4 py-2.5 text-left text-[15px] text-ink transition-colors hover:bg-wash-hover disabled:opacity-50">
               {s}
             </button>
           ))}

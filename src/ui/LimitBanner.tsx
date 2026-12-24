@@ -8,9 +8,9 @@ const TEXT: Record<LimitReason, string> = {
 
 export function LimitBanner({ reason, onUseKey }: { reason: LimitReason; onUseKey: () => void }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-      <span><strong className="font-medium">{TEXT[reason]}</strong> Try again later, or use your own free Gemini key.</span>
-      <button type="button" onClick={onUseKey} className="rounded-md bg-ink px-3 py-1.5 font-medium text-white">Use my own key</button>
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-wash px-6 py-5 text-[17px]">
+      <span><strong className="font-semibold">{TEXT[reason]}</strong> Try again later, or use your own free Gemini key.</span>
+      <button type="button" onClick={onUseKey} className="rounded-full bg-accent px-5 py-2.5 text-[15px] text-white transition-colors hover:bg-accent-hover">Use my own key</button>
     </div>
   );
 }

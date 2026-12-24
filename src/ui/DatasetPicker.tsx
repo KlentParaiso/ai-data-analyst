@@ -19,30 +19,27 @@ function Choices({ samples, loading, busy, onFile, onSample }: Props) {
   const [over, setOver] = useState(false);
   const off = loading || !!busy;
   return (
-    <div className="grid gap-4 md:grid-cols-[1fr_1.4fr]">
+    <div className="space-y-8">
       <label
         onDragOver={(e) => { e.preventDefault(); setOver(true); }}
         onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f && !off) onFile(f); }}
-        className={`flex min-h-40 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed px-4 py-6 text-center transition-colors focus-within:outline-2 focus-within:outline-accent ${over ? 'border-accent bg-accent-soft' : 'border-faint/60 bg-surface hover:border-accent'}`}
+        className={`flex min-h-56 cursor-pointer flex-col items-center justify-center gap-4 rounded-3xl px-6 py-10 text-center transition-colors focus-within:outline-2 focus-within:outline-accent ${over ? 'bg-accent/10' : 'bg-wash'}`}
       >
-        <span className="text-sm font-medium">Upload a CSV</span>
-        <span className="text-[13px] text-muted">A spreadsheet saved as .csv. Drop it here or click to choose (up to 50 MB).</span>
+        <span className="rounded-full bg-accent px-6 py-3 text-[17px] leading-none text-white transition-colors hover:bg-accent-hover">Upload a CSV</span>
+        <span className="text-[15px] text-muted">A spreadsheet saved as .csv. Drop it here or click to choose (up to 50 MB).</span>
         <input type="file" accept=".csv,text/csv" disabled={off} className="sr-only"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />
       </label>
       <div>
-        <p className="mb-2 font-mono text-[11px] font-medium uppercase tracking-wider text-muted">Or try a sample dataset</p>
-        <ul className="grid gap-2">
+        <p className="mb-4 text-center text-[17px] text-muted">Or try one of these</p>
+        <ul className="grid gap-4 sm:grid-cols-2">
           {samples.map((s) => (
             <li key={s.id}>
               <button type="button" disabled={off} onClick={() => onSample(s.id)}
-                className="group flex w-full items-center justify-between gap-3 rounded-lg border border-rule bg-surface px-4 py-3 text-left transition-colors hover:border-accent disabled:opacity-50">
-                <span>
-                  <span className="block text-sm font-medium">{s.title}</span>
-                  <span className="block text-[13px] text-muted">e.g. “{s.questions[0]}”</span>
-                </span>
-                <span aria-hidden className="hidden font-mono text-[11px] text-faint group-hover:text-accent sm:inline">{s.file}</span>
+                className="flex h-full w-full flex-col rounded-2xl bg-wash px-6 py-5 text-left transition-colors hover:bg-wash-hover disabled:opacity-50">
+                <span className="block text-[17px] font-semibold tracking-tight">{s.title}</span>
+                <span className="mt-1 block text-[15px] text-muted">{s.questions[0]}</span>
               </button>
             </li>
           ))}
@@ -58,16 +55,15 @@ export function DatasetPicker(props: Props) {
   return (
     <section aria-label="Dataset" className="space-y-3">
       {loaded ? (
-        <div className="rounded-lg border border-rule bg-surface p-4">
+        <div className="rounded-3xl bg-wash p-6">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted">Dataset</p>
-            <p className="text-sm font-medium">{props.label}</p>
+            <p className="text-[17px] font-semibold tracking-tight">{props.label}</p>
             <button type="button" onClick={() => setChoosing(true)} disabled={props.busy}
-              className="ml-auto text-sm text-accent underline-offset-4 hover:underline disabled:text-faint disabled:no-underline">Change data</button>
+              className="ml-auto py-1 text-[15px] text-accent-hover hover:underline disabled:text-muted disabled:no-underline">Change data</button>
           </div>
           {props.preview && (
             <details className="mt-3" open>
-              <summary className="cursor-pointer text-[13px] text-muted">Preview · first 5 rows</summary>
+              <summary className="w-fit py-1 text-[15px] text-muted">Preview · first 5 rows</summary>
               <div className="mt-2"><ResultTable result={props.preview} maxRows={5} /></div>
             </details>
           )}
@@ -77,8 +73,8 @@ export function DatasetPicker(props: Props) {
           onFile={(f) => { setChoosing(false); props.onFile(f); }}
           onSample={(id) => { setChoosing(false); props.onSample(id); }} />
       )}
-      {props.loading && <p className="text-sm text-muted" aria-live="polite">Loading data…</p>}
-      {props.error && <p role="alert" className="text-sm text-danger">{props.error}</p>}
+      {props.loading && <p className="text-center text-[17px] text-muted" aria-live="polite">Loading data…</p>}
+      {props.error && <p role="alert" className="text-center text-[17px] text-danger">{props.error}</p>}
     </section>
   );
 }

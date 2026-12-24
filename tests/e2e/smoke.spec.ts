@@ -37,6 +37,9 @@ test('sample dataset → full agent run', async ({ page }) => {
   const sql = page.getByRole('article', { name: 'SQL step' });
   await expect(sql.getByRole('table')).toBeVisible();
   await expect(sql).toContainText('West');
+  await expect(sql.getByText('SELECT region')).toBeHidden();
+  await sql.getByText('Show the code').click();
+  await expect(sql.getByText('SELECT region')).toBeVisible();
   const py = page.getByRole('article', { name: 'Python step' });
   await expect(py).toContainText('4', { timeout: 150_000 });
   const chart = page.getByRole('article', { name: 'Chart step' });

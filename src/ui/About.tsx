@@ -23,20 +23,20 @@ const QA: { q: string; a: string }[] = [
 
 export function About() {
   return (
-    <section id="about" aria-labelledby="about-title" className="scroll-mt-20 border-t border-rule pt-8">
-      <h2 id="about-title" className="text-2xl font-semibold tracking-tight">About this tool</h2>
-      <dl className="mt-5 grid gap-x-10 gap-y-5 sm:grid-cols-2">
+    <section id="about" aria-labelledby="about-title" className="scroll-mt-12 pt-16">
+      <h2 id="about-title" className="text-[32px] font-semibold tracking-tight sm:text-[40px]">About this tool</h2>
+      <dl className="mt-8 divide-y divide-rule border-y border-rule">
         {QA.map(({ q, a }) => (
-          <div key={q}>
-            <dt className="text-[15px] font-semibold">{q}</dt>
-            <dd className="mt-1 text-[15px] leading-relaxed text-muted">{a}</dd>
+          <div key={q} className="py-6 sm:grid sm:grid-cols-[1fr_2fr] sm:gap-10">
+            <dt className="text-[17px] font-semibold">{q}</dt>
+            <dd className="mt-1.5 text-[17px] leading-relaxed text-muted sm:mt-0">{a}</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-6 rounded-lg bg-wash px-4 py-3 text-[13px] leading-relaxed text-muted">
+      <p className="mt-6 text-sm leading-relaxed text-muted">
         <span className="font-medium text-ink">For developers:</span> built with React, DuckDB (SQL in the browser), Pyodide
         (Python in the browser), Vega-Lite charts and Google Gemini with tool calling. A portfolio project by{' '}
-        <a href="https://github.com/KlentParaiso" className="text-accent underline underline-offset-4">KlentParaiso</a>.
+        <a href="https://github.com/KlentParaiso" className="text-accent-hover underline underline-offset-4">KlentParaiso</a>.
       </p>
     </section>
   );
