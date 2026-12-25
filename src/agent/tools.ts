@@ -33,8 +33,8 @@ const DEFS: ToolDef[] = [
     { title: { type: 'string' }, spec: { type: 'object', description: 'Vega-Lite spec without a data property.' } }, ['title', 'spec']),
   fn('final_answer', 'Give the final answer to the user, in plain language with numbers rounded for reading. Ends the analysis.',
     {
-      headline: { type: 'string', description: 'One sentence that answers the question.' },
-      key_numbers: { type: 'string', description: 'The key numbers in one short line, for example "$799K in 2023 → $1.34M in 2025".' },
+      headline: { type: 'string', description: 'One short sentence that answers the question, at most 12 words. Leave details for the points.' },
+      key_numbers: { type: 'string', description: 'The key numbers in one short line. Use → only for a change over time, for example "$799K in 2023 → $1.34M in 2025". To compare things, for example "Seattle 3,579 mm · Miami 2,656 mm".' },
       points: { type: 'array', items: { type: 'string' }, description: 'Up to 3 short points that add to the headline without repeating it.' },
     }, ['headline']),
 ];

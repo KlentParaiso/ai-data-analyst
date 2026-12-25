@@ -59,3 +59,21 @@ test('long chart errors lose the spec and data dump', () => {
   expect(shortChartError('Invalid specification {"data":{"values":[1,2,3]}}. Make sure the specification includes "mark".'))
     .toBe('Invalid specification. Make sure the specification includes "mark".');
 });
+
+type Enc = Record<string, { title?: string; field?: string } | undefined>;
+const encodingOf = (encoding: object) => (prepareSpec({ mark: 'bar', encoding }, [{ city: 'A', total_rain_mm: 1 }]).spec as { encoding: Enc }).encoding;
+const x = { field: 'city', type: 'nominal' };
+const y = { field: 'total_rain_mm', type: 'quantitative' };
+
+test('axes show readable names instead of raw column names, but keep a title the AI chose', () => {
+  expect(encodingOf({ x, y })).toMatchObject({ x: { title: 'City' }, y: { title: 'Total rain mm' } });
+  expect(encodingOf({ x, y: { ...y, title: 'Rain (mm)' } }).y!.title).toBe('Rain (mm)');
+  expect(encodingOf({ x, y: { ...y, axis: { title: 'Rain (mm)' } } }).y!.title).toBeUndefined();
+  expect(encodingOf({ x, y: { ...y, aggregate: 'mean' } }).y!.title).toBeUndefined(); // Vega says "Mean of …" itself
+});
+
+test('color that only repeats an axis is dropped; color that adds something stays', () => {
+  expect(encodingOf({ x, y, color: { field: 'city', type: 'nominal' } }).color).toBeUndefined();
+  expect(encodingOf({ x, y, color: { field: 'year_sold', type: 'nominal' } }).color).toMatchObject({ field: 'year_sold', title: 'Year sold' });
+  expect(encodingOf({ x, y, color: { field: 'city', type: 'nominal', scale: { range: ['#0071e3', '#ccc'] } } }).color).toBeDefined();
+});

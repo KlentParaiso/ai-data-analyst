@@ -108,6 +108,7 @@ test('system prompt rules', () => {
   expect(p).toContain('table named data');
   expect(p).toMatch(/check/i);
   expect(p).toContain('headline');
+  expect(p).toContain('at most 12 words');
   expect(p).not.toContain('percentages are between 0 and 100');
   expect(p).toMatch(/do not run a query again/i);
 });

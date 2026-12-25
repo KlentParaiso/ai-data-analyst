@@ -9,12 +9,31 @@ export function shortChartError(message: string): string {
 
 const SCHEMA = 'https://vega.github.io/schema/vega-lite/v6.json';
 
+type Channel = { field?: unknown; title?: unknown; aggregate?: unknown; scale?: unknown; axis?: { title?: unknown }; legend?: { title?: unknown } };
+
+/** The free AI often ignores the chart rules in its instructions: raw column names on axes, and a color per bar that only repeats the axis. */
+function tidyEncoding(encoding: Record<string, Channel | undefined>) {
+  const out = { ...encoding };
+  const { x, y, color } = encoding;
+  if (color?.field && !color.scale && (color.field === x?.field || color.field === y?.field)) delete out.color;
+  for (const name of ['x', 'y', 'color']) {
+    const c = out[name];
+    if (typeof c?.field !== 'string' || c.aggregate || [c.title, c.axis?.title, c.legend?.title].some((t) => t !== undefined)) continue;
+    const words = c.field.replace(/_+/g, ' ').trim();
+    out[name] = { ...c, title: words.charAt(0).toUpperCase() + words.slice(1) };
+  }
+  return out;
+}
+
 /** Removes every `data`/`datasets` key (so a spec can never fetch a URL) and every `href` key (so a click cannot open one). */
 function stripData(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(stripData);
   if (node === null || typeof node !== 'object') return node;
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(node)) if (k !== 'data' && k !== 'datasets' && k !== 'href') out[k] = stripData(v);
+  for (const [k, v] of Object.entries(node)) if (k !== 'data' && k !== 'datasets' && k !== 'href') {
+    const clean = stripData(v);
+    out[k] = k === 'encoding' && clean !== null && typeof clean === 'object' ? tidyEncoding(clean as Record<string, Channel>) : clean;
+  }
   return out;
 }
 

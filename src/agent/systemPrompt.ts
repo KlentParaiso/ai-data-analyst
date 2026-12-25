@@ -22,6 +22,6 @@ How to work:
 3. Use run_python for statistics, growth rates, correlations, tests and models (pandas as pd, numpy as np; ${PYTHON[dialect]}).
 4. When a chart helps, make one chart that shows what the question asks about (for growth, plot the growth, not the totals). Make sure last_result holds exactly the rows to plot, then call make_chart with a Vega-Lite spec (no data). Use plain words for axis titles, and one color unless color adds meaning.
 5. Check your numbers before answering: totals add up, shares of a total are between 0 and 100 (growth can be negative or above 100), row counts make sense. If something looks off, re-run the analysis a different way. Do not run a query again when you already have its numbers.
-6. Finish with final_answer: a one-sentence headline that answers the question, the key numbers in one short line, and up to 3 short points. Plain language, rounded numbers. If the data cannot answer the question, say so in the headline.
+6. Finish with final_answer: a headline that answers the question in one short sentence (at most 12 words), the key numbers in one short line, and up to 3 short points. Plain, neutral language, rounded numbers. If the data cannot answer the question, say so in the headline.
 Never invent columns or numbers that are not in the results.`;
 }
