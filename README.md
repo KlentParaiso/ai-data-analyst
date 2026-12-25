@@ -6,7 +6,7 @@
 
 Free. No sign-up, nothing to install, no coding needed.
 
-![The app answering "Which city is the rainiest, and by how much?" It shows a table of rainfall by city, a bar chart, and a written answer saying Seattle is the rainiest, with 923 mm more rain than Miami.](docs/screenshot.png)
+![The app answering "Which city is the rainiest, and by how much?" The headline says Seattle is the rainiest city, with 3,579 mm of rain. Below it are the key numbers, a bar chart of five cities, and two short points, one saying Seattle got 923 mm more rain than Miami.](docs/screenshot.png)
 
 **On this page:** [How to use it](#how-to-use-it) · [Common questions](#common-questions) · [For developers](#for-developers)
 
